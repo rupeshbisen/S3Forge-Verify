@@ -1,0 +1,31 @@
+# Dependencies
+node_modules/
+
+# Credentials — never commit config.json if it contains real keys
+config.json
+
+# Environment files
+.env
+.env.*
+!.env.example
+
+# OS artefacts
+.DS_Store
+Thumbs.db
+desktop.ini
+
+# Editor directories
+.vscode/
+.idea/
+*.suo
+*.ntvs*
+*.njsproj
+*.sln
+*.sw?
+
+# Logs
+*.log
+npm-debug.log*
+
+# Runtime
+*.pid

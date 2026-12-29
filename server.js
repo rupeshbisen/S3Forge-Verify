@@ -1,0 +1,308 @@
+/**
+ * S3Forge Verify — web server
+ *
+ * Serves the UI on http://localhost:3000
+ * POST /run-probe       — streams probe results as Server-Sent Events
+ * POST /manual-upload   — uploads a user-chosen file and returns a presigned GET URL
+ */
+
+import http   from 'node:http';
+import fs     from 'node:fs';
+import path   from 'node:path';
+import os     from 'node:os';
+import { fileURLToPath } from 'node:url';
+
+import { S3Client, PutObjectCommand, GetObjectCommand } from '@aws-sdk/client-s3';
+import { getSignedUrl } from '@aws-sdk/s3-request-presigner';
+
+import { createClient, describeError } from './src/s3-client.js';
+import { buildConfig } from './src/config.js';
+import { tests } from './src/tests/index.js';
+
+const __dirname = path.dirname(fileURLToPath(import.meta.url));
+const PUBLIC    = path.join(__dirname, 'public');
+const PORT      = Number(process.env.PORT ?? 3737);
+
+// ---------------------------------------------------------------------------
+// Test context (same shape as index.js makeContext)
+// ---------------------------------------------------------------------------
+function makeContext(config) {
+  const prefix = (config.prefix || 's3forge-verify').replace(/\/+$/, '');
+  const keys = {
+    main:      `${prefix}/upload-test.txt`,
+    copy:      `${prefix}/copy-test.txt`,
+    presigned: `${prefix}/presigned-test.txt`,
+    multipart: `${prefix}/multipart-test.bin`,
+  };
+  const tracked = new Set();
+  const notes   = new Map();
+  let   client  = createClient(config);
+  return {
+    config, keys, vars: {},
+    get client()     { return client; },
+    useClient(next)  { client = next; },
+    newClient(opts)  { return createClient(config, opts); },
+    track(key)       { tracked.add(key); },
+    trackedKeys()    { return [...tracked]; },
+    note(k, v)       { notes.set(k, v); },
+    notes,
+    describeError,
+    verbose: false,
+  };
+}
+
+// ---------------------------------------------------------------------------
+// SSE helper
+// ---------------------------------------------------------------------------
+function sse(res, event, data) {
+  res.write(`event: ${event}\ndata: ${JSON.stringify(data)}\n\n`);
+}
+
+// ---------------------------------------------------------------------------
+// POST /run-probe — streams every test result live via SSE
+// ---------------------------------------------------------------------------
+async function handleRunProbe(rawBody, res) {
+  res.writeHead(200, {
+    'Content-Type':  'text/event-stream',
+    'Cache-Control': 'no-cache',
+    'Connection':    'keep-alive',
+    'Access-Control-Allow-Origin': '*',
+  });
+
+  let config;
+  try {
+    config = buildConfig(JSON.parse(rawBody.toString('utf8')));
+  } catch (err) {
+    sse(res, 'config-error', { message: err.message });
+    res.end();
+    return;
+  }
+
+  const ctx   = makeContext(config);
+  const total = tests.length;
+
+  for (let i = 0; i < tests.length; i++) {
+    const test = tests[i];
+    sse(res, 'test-start', { index: i + 1, total, id: test.id, title: test.title });
+
+    const t0 = Date.now();
+    let result;
+    try {
+      result = (await test.run(ctx)) ?? {};
+      if (!result.status) result.status = 'pass';
+    } catch (err) {
+      result = { status: 'fail', lines: [describeError(err)] };
+    }
+    result.ms = Date.now() - t0;
+
+    sse(res, 'test-result', {
+      index:  i + 1,
+      id:     test.id,
+      title:  test.title,
+      status: result.status,
+      lines:  result.lines ?? [],
+      ms:     result.ms,
+    });
+  }
+
+  // Build final report
+  const report       = {};
+  const presignedUrl = ctx.notes.get('presigned GET url');
+  for (const [k, v] of ctx.notes) {
+    if (k !== 'presigned GET url') report[k] = String(v);
+  }
+
+  sse(res, 'done', { report, presignedUrl: presignedUrl ?? null });
+  res.end();
+}
+
+// ---------------------------------------------------------------------------
+// POST /manual-upload — upload a file picked by the user, return presigned URL
+// ---------------------------------------------------------------------------
+async function handleManualUpload(req, res) {
+  const contentType   = req.headers['content-type'] ?? '';
+  const boundaryMatch = contentType.match(/boundary=(.+)$/i);
+  if (!boundaryMatch) return jsonError(res, 400, 'Expected multipart/form-data');
+
+  const buf      = await readBody(req);
+  const parts    = parseMultipart(buf, '--' + boundaryMatch[1]);
+  const field    = (name) => parts.find((p) => p.name === name)?.text ?? '';
+  const filePart = parts.find((p) => p.filename);
+
+  if (!filePart) return jsonError(res, 400, 'No file in the request');
+
+  let config;
+  try {
+    config = buildConfig({
+      endpoint:        field('endpoint'),
+      region:          field('region') || 'us-east-1',
+      bucket:          field('bucket'),
+      accessKeyId:     field('accessKeyId'),
+      secretAccessKey: field('secretAccessKey'),
+      sessionToken:    field('sessionToken'),
+      forcePathStyle:  field('forcePathStyle') || null,
+      prefix:          field('prefix') || 's3forge-verify',
+    });
+  } catch (err) {
+    return jsonError(res, 400, err.message);
+  }
+
+  const key    = `${config.prefix}/manual/${filePart.filename}`;
+  const client = createClient(config);
+
+  try {
+    await client.send(new PutObjectCommand({
+      Bucket:      config.bucket,
+      Key:         key,
+      Body:        filePart.data,
+      ContentType: filePart.contentType || 'application/octet-stream',
+    }));
+
+    const presignedUrl = await getSignedUrl(
+      client,
+      new GetObjectCommand({ Bucket: config.bucket, Key: key }),
+      { expiresIn: 3600 }
+    );
+
+    jsonOk(res, { key, size: filePart.data.length, presignedUrl });
+  } catch (err) {
+    jsonError(res, 500, describeError(err));
+  }
+}
+
+// ---------------------------------------------------------------------------
+// HTTP router
+// ---------------------------------------------------------------------------
+const server = http.createServer(async (req, res) => {
+  res.setHeader('Access-Control-Allow-Origin', '*');
+  res.setHeader('Access-Control-Allow-Methods', 'GET, POST, OPTIONS');
+  res.setHeader('Access-Control-Allow-Headers', 'Content-Type');
+
+  if (req.method === 'OPTIONS') { res.writeHead(204); res.end(); return; }
+
+  const url = new URL(req.url, `http://localhost:${PORT}`);
+
+  try {
+    if (req.method === 'POST' && url.pathname === '/run-probe') {
+      await handleRunProbe(await readBody(req), res);
+      return;
+    }
+
+    if (req.method === 'POST' && url.pathname === '/manual-upload') {
+      await handleManualUpload(req, res);
+      return;
+    }
+
+    if (req.method === 'GET') {
+      const rel  = url.pathname === '/' ? '/index.html' : url.pathname;
+      const abs  = path.join(PUBLIC, rel);
+      if (!abs.startsWith(PUBLIC)) { res.writeHead(403); res.end(); return; }
+      fs.readFile(abs, (err, data) => {
+        if (err) { res.writeHead(404); res.end('Not found'); return; }
+        const mime = {
+          '.html': 'text/html',
+          '.js':   'text/javascript',
+          '.css':  'text/css',
+          '.ico':  'image/x-icon',
+        }[path.extname(abs)] ?? 'application/octet-stream';
+        res.writeHead(200, { 'Content-Type': mime });
+        res.end(data);
+      });
+      return;
+    }
+  } catch (err) {
+    console.error('Unhandled request error:', err);
+    if (!res.headersSent) jsonError(res, 500, 'Internal server error');
+    return;
+  }
+
+  res.writeHead(404); res.end();
+});
+
+server.listen(PORT, '0.0.0.0', () => {
+  const lanIp = Object.values(os.networkInterfaces())
+    .flat()
+    .find((i) => i.family === 'IPv4' && !i.internal)?.address ?? 'your-machine-ip';
+
+  console.log(`\n  S3Forge Verify`);
+  console.log(`    local   →  http://localhost:${PORT}`);
+  console.log(`    network →  http://${lanIp}:${PORT}\n`);
+});
+
+// ---------------------------------------------------------------------------
+// Helpers
+// ---------------------------------------------------------------------------
+function readBody(req) {
+  return new Promise((resolve, reject) => {
+    const chunks = [];
+    req.on('data', (c) => chunks.push(c));
+    req.on('end',  () => resolve(Buffer.concat(chunks)));
+    req.on('error', reject);
+  });
+}
+
+/** Minimal multipart/form-data parser — no dependencies. */
+function parseMultipart(buf, boundary) {
+  const bndBuf = Buffer.from(boundary, 'binary');
+  const parts  = [];
+  let pos = indexOf(buf, bndBuf, 0);
+  if (pos === -1) return parts;
+  pos += bndBuf.length;
+
+  while (pos < buf.length) {
+    // After a boundary: \r\n starts a part, -- ends the body
+    if (buf[pos] === 0x2d && buf[pos + 1] === 0x2d) break;
+    if (buf[pos] === 0x0d && buf[pos + 1] === 0x0a) pos += 2;
+
+    const headerEnd = indexOf(buf, Buffer.from('\r\n\r\n', 'binary'), pos);
+    if (headerEnd === -1) break;
+    const headerStr = buf.slice(pos, headerEnd).toString('utf8');
+    pos = headerEnd + 4;
+
+    const nextBnd = indexOf(buf, bndBuf, pos);
+    if (nextBnd === -1) break;
+    const bodyBuf = buf.slice(pos, nextBnd - 2); // strip trailing \r\n
+    pos = nextBnd + bndBuf.length;
+
+    const headers = {};
+    for (const line of headerStr.split('\r\n')) {
+      const ci = line.indexOf(':');
+      if (ci !== -1) headers[line.slice(0, ci).trim().toLowerCase()] = line.slice(ci + 1).trim();
+    }
+
+    const disp  = headers['content-disposition'] ?? '';
+    const nameM = disp.match(/name="([^"]+)"/);
+    const fileM = disp.match(/filename="([^"]+)"/);
+
+    parts.push({
+      name:        nameM?.[1] ?? '',
+      filename:    fileM?.[1] ?? null,
+      contentType: headers['content-type'] ?? '',
+      data:        bodyBuf,
+      text:        fileM ? null : bodyBuf.toString('utf8'),
+    });
+
+    if (buf[pos] === 0x2d && buf[pos + 1] === 0x2d) break;
+  }
+  return parts;
+}
+
+function indexOf(buf, search, start = 0) {
+  outer: for (let i = start; i <= buf.length - search.length; i++) {
+    for (let j = 0; j < search.length; j++) {
+      if (buf[i + j] !== search[j]) continue outer;
+    }
+    return i;
+  }
+  return -1;
+}
+
+function jsonOk(res, data) {
+  res.writeHead(200, { 'Content-Type': 'application/json' });
+  res.end(JSON.stringify(data));
+}
+
+function jsonError(res, code, message) {
+  res.writeHead(code, { 'Content-Type': 'application/json' });
+  res.end(JSON.stringify({ error: message }));
+}

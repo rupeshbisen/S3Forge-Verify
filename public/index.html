@@ -1,0 +1,1249 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8"/>
+  <meta name="viewport" content="width=device-width,initial-scale=1.0"/>
+  <title>S3Forge Verify</title>
+
+  <svg hidden xmlns="http://www.w3.org/2000/svg">
+    <symbol id="ic-bucket"   viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7h16l-1.5 10.5A2 2 0 0 1 16.52 19H7.48a2 2 0 0 1-1.98-1.5L4 7Z"/><path d="M4 7a8 8 0 0 1 16 0"/></symbol>
+    <symbol id="ic-key"      viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><circle cx="7.5" cy="15.5" r="5.5"/><path d="m21 2-9.6 9.6"/><path d="m15.5 7.5 3 3L22 7l-3-3"/></symbol>
+    <symbol id="ic-globe"    viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><line x1="2" y1="12" x2="22" y2="12"/><path d="M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z"/></symbol>
+    <symbol id="ic-server"   viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="2" width="20" height="8" rx="2"/><rect x="2" y="14" width="20" height="8" rx="2"/><line x1="6" y1="6" x2="6.01" y2="6"/><line x1="6" y1="18" x2="6.01" y2="18"/></symbol>
+    <symbol id="ic-shield"   viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></symbol>
+    <symbol id="ic-upload"   viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></symbol>
+    <symbol id="ic-play"     viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><polygon points="5 3 19 12 5 21 5 3"/></symbol>
+    <symbol id="ic-link"     viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"/><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"/></symbol>
+    <symbol id="ic-copy"     viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></symbol>
+    <symbol id="ic-external" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/><polyline points="15 3 21 3 21 9"/><line x1="10" y1="14" x2="21" y2="3"/></symbol>
+    <symbol id="ic-check"    viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></symbol>
+    <symbol id="ic-x"        viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></symbol>
+    <symbol id="ic-warn"     viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></symbol>
+    <symbol id="ic-chevron"  viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="9 18 15 12 9 6"/></symbol>
+    <symbol id="ic-clock"    viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></symbol>
+    <symbol id="ic-file"     viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M13 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V9z"/><polyline points="13 2 13 9 20 9"/></symbol>
+    <symbol id="ic-activity" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><polyline points="22 12 18 12 15 21 9 3 6 12 2 12"/></symbol>
+    <symbol id="ic-settings" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83-2.83l.06-.06A1.65 1.65 0 0 0 4.68 15a1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 2.83-2.83l.06.06A1.65 1.65 0 0 0 9 4.68a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 2.83l-.06.06A1.65 1.65 0 0 0 19.4 9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></symbol>
+    <symbol id="ic-menu"     viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><line x1="3" y1="6" x2="21" y2="6"/><line x1="3" y1="12" x2="21" y2="12"/><line x1="3" y1="18" x2="21" y2="18"/></symbol>
+    <symbol id="ic-close"    viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></symbol>
+  </svg>
+
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    :root {
+      /* ── Backgrounds ── lifted significantly from near-black */
+      --bg:          #0d1117;
+      --bg2:         #111520;
+      --panel:       #131824;
+      --surface:     #181e2e;
+      --surface2:    #1e2538;
+      --surface3:    #232c42;
+
+      /* ── Borders ── more visible */
+      --border:      #2a3352;
+      --border2:     #354066;
+
+      /* ── Text ── all lifted for readability */
+      --text:        #f0f2fc;      /* primary — near white, high contrast */
+      --text2:       #aab4d8;      /* secondary — was #7d88b4, now much lighter */
+      --text3:       #7a87ae;      /* muted — was #3f4a6e (failed WCAG), now passes AA */
+      --textp:       #c8cfea;      /* paragraph / body copy */
+
+      /* ── Accent ── */
+      --accent:      #5b6df2;
+      --accent2:     #7b8bff;
+      --accentglow:  rgba(91,109,242,.22);
+
+      /* ── Status colours ── */
+      --pass:        #34e87a;
+      --passdim:     rgba(52,232,122,.1);
+      --passborder:  rgba(52,232,122,.25);
+      --passtext:    #34e87a;
+
+      --fail:        #ff6b6b;
+      --faildim:     rgba(255,107,107,.1);
+      --failborder:  rgba(255,107,107,.28);
+
+      --warn:        #ffbe45;
+      --warndim:     rgba(255,190,69,.1);
+      --warnborder:  rgba(255,190,69,.28);
+
+      --skip:        #7a87ae;
+
+      /* ── Sizing ── */
+      --sidebar-w:   228px;
+      --topbar-h:    54px;
+      --r:           10px;
+      --r2:          6px;
+      --mono:        'JetBrains Mono','Cascadia Code','Fira Code',ui-monospace,monospace;
+      --sans:        -apple-system,BlinkMacSystemFont,'Segoe UI',system-ui,sans-serif;
+    }
+
+    html { height: 100%; }
+
+    body {
+      background: var(--bg);
+      color: var(--text);
+      font-family: var(--sans);
+      font-size: 14px;          /* up from 13px */
+      line-height: 1.6;
+      -webkit-font-smoothing: antialiased;
+      min-height: 100%;
+    }
+
+    svg.i {
+      display: inline-block; width: 1em; height: 1em;
+      vertical-align: -0.12em; flex-shrink: 0;
+    }
+
+    ::-webkit-scrollbar { width: 5px; height: 5px; }
+    ::-webkit-scrollbar-track { background: transparent; }
+    ::-webkit-scrollbar-thumb { background: var(--border2); border-radius: 4px; }
+
+    /* ══════════════════════════════════════════════════
+       TOPBAR
+    ══════════════════════════════════════════════════ */
+    .topbar {
+      position: fixed; top: 0; left: 0; right: 0;
+      height: var(--topbar-h);
+      background: var(--panel);
+      border-bottom: 1px solid var(--border);
+      display: flex; align-items: center;
+      padding: 0 16px; z-index: 200; gap: 12px;
+    }
+    .brand {
+      display: flex; align-items: center; gap: 10px;
+      flex-shrink: 0; min-width: 0;
+    }
+    .brand-mark {
+      width: 32px; height: 32px; flex-shrink: 0;
+      background: linear-gradient(145deg, #3a4de8, #8050f0);
+      border-radius: 8px;
+      display: flex; align-items: center; justify-content: center;
+      color: #fff; font-size: 15px;
+      box-shadow: 0 0 18px rgba(90,80,240,.45);
+    }
+    .brand-name {
+      font-size: 16px; font-weight: 800; letter-spacing: -.5px; color: #fff;
+      white-space: nowrap;
+    }
+    .brand-name em {
+      font-style: normal;
+      background: linear-gradient(90deg, #8a9bff, #c48bff);
+      -webkit-background-clip: text; -webkit-text-fill-color: transparent;
+      background-clip: text;
+    }
+    .topbar-mid { flex: 1; }
+    .topbar-right { display: flex; align-items: center; gap: 10px; flex-shrink: 0; }
+
+    .ready-badge {
+      display: inline-flex; align-items: center; gap: 7px;
+      padding: 5px 13px;
+      background: rgba(52,232,122,.09);
+      border: 1px solid var(--passborder);
+      border-radius: 99px; font-size: 12.5px; color: var(--pass);
+      font-weight: 500;
+    }
+    .ready-badge .dot {
+      width: 7px; height: 7px; border-radius: 50%;
+      background: var(--pass); box-shadow: 0 0 6px var(--pass);
+      animation: pulse 2.2s ease-in-out infinite;
+      flex-shrink: 0;
+    }
+    @keyframes pulse { 0%,100%{opacity:1} 50%{opacity:.35} }
+
+    /* Mobile menu toggle */
+    .menu-toggle {
+      display: none;
+      background: none; border: none; cursor: pointer;
+      color: var(--text2); padding: 6px;
+      border-radius: var(--r2);
+      transition: background .12s, color .12s;
+    }
+    .menu-toggle:hover { background: var(--surface); color: var(--text); }
+    .menu-toggle svg.i { font-size: 20px; }
+
+    /* ══════════════════════════════════════════════════
+       SIDEBAR
+    ══════════════════════════════════════════════════ */
+    .sidebar {
+      position: fixed;
+      top: var(--topbar-h); left: 0; bottom: 0;
+      width: var(--sidebar-w);
+      background: var(--panel);
+      border-right: 1px solid var(--border);
+      display: flex; flex-direction: column;
+      padding: 14px 10px 16px;
+      overflow-y: auto; z-index: 190;
+      transition: transform .22s ease;
+    }
+
+    .nav-group-label {
+      font-size: 11px; font-weight: 700;
+      text-transform: uppercase; letter-spacing: .1em;
+      color: var(--text3);              /* was text3 at #3f4a6e — now #7a87ae */
+      padding: 0 8px; margin: 14px 0 5px;
+    }
+    .nav-group-label:first-child { margin-top: 0; }
+
+    .nav-item {
+      display: flex; align-items: center; gap: 10px;
+      padding: 9px 10px; border-radius: var(--r2);
+      color: var(--text2); font-size: 14px; font-weight: 500;
+      cursor: pointer; border: none; background: none;
+      width: 100%; text-align: left;
+      transition: background .12s, color .12s;
+      font-family: var(--sans); line-height: 1;
+    }
+    .nav-item svg.i { font-size: 16px; }
+    .nav-item:hover { background: var(--surface); color: var(--text); }
+    .nav-item.active { background: var(--surface2); color: var(--text); }
+    .nav-item.active svg.i { color: var(--accent2); }
+
+    /* Sidebar connection card */
+    .conn-card {
+      margin-top: auto; padding-top: 14px;
+    }
+    .conn-card-inner {
+      background: var(--surface); border: 1px solid var(--border);
+      border-radius: var(--r); padding: 12px 13px;
+    }
+    .conn-label {
+      font-size: 11px; font-weight: 700;
+      text-transform: uppercase; letter-spacing: .1em;
+      color: var(--text3); margin-bottom: 8px;
+    }
+    .conn-row {
+      display: flex; align-items: center; gap: 8px;
+      margin-bottom: 5px; min-width: 0;
+    }
+    .conn-row:last-child { margin-bottom: 0; }
+    .conn-row svg.i { font-size: 13px; color: var(--text3); flex-shrink: 0; }
+    .conn-val {
+      font-family: var(--mono); font-size: 11.5px;
+      color: var(--text2); overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+    }
+    .conn-empty { color: var(--text3); font-style: italic; font-family: var(--sans); }
+
+    /* ══════════════════════════════════════════════════
+       MAIN LAYOUT
+    ══════════════════════════════════════════════════ */
+    .main {
+      position: fixed;
+      top: var(--topbar-h); left: var(--sidebar-w);
+      right: 0; bottom: 0;
+      display: flex; overflow: hidden;
+    }
+
+    /* Left pane — credentials */
+    .pane-left {
+      width: 320px; flex-shrink: 0;
+      background: var(--bg2);
+      border-right: 1px solid var(--border);
+      overflow-y: auto; display: flex; flex-direction: column;
+    }
+    .pane-left-body { padding: 20px 18px; flex: 1; }
+
+    /* Right pane — results */
+    .pane-right {
+      flex: 1; background: var(--bg);
+      display: flex; flex-direction: column; overflow: hidden;
+    }
+    .pane-header {
+      padding: 13px 20px; border-bottom: 1px solid var(--border);
+      display: flex; align-items: center; gap: 10px;
+      flex-shrink: 0; background: var(--bg2);
+    }
+    .pane-title {
+      font-size: 14px; font-weight: 600; color: var(--text);
+      display: flex; align-items: center; gap: 8px;
+    }
+    .pane-title svg.i { font-size: 16px; color: var(--accent2); }
+    .pane-body { flex: 1; overflow-y: auto; padding: 18px 20px 40px; }
+
+    /* ══════════════════════════════════════════════════
+       FORM ELEMENTS
+    ══════════════════════════════════════════════════ */
+    .fsec-title {
+      font-size: 12px; font-weight: 700;
+      text-transform: uppercase; letter-spacing: .08em;
+      color: var(--text3); margin: 20px 0 10px;
+      display: flex; align-items: center; gap: 7px;
+    }
+    .fsec-title:first-child { margin-top: 0; }
+    .fsec-title svg.i { font-size: 13px; }
+
+    .field { display: flex; flex-direction: column; gap: 5px; margin-bottom: 11px; }
+    .field:last-child { margin-bottom: 0; }
+
+    .flabel {
+      font-size: 12.5px; color: var(--text2);  /* was text3, now text2 */
+      font-weight: 500;
+      display: flex; align-items: center; gap: 6px;
+    }
+    .flabel svg.i { font-size: 12px; color: var(--text3); }
+    .opt-tag {
+      font-size: 10.5px; color: var(--text3);
+      background: var(--surface); border: 1px solid var(--border2);
+      border-radius: 4px; padding: 1px 5px; font-weight: 400;
+    }
+
+    .field input, .field select {
+      background: var(--surface);
+      border: 1px solid var(--border2);
+      border-radius: var(--r2);
+      color: var(--text); font-size: 13.5px;
+      padding: 8px 11px; outline: none;
+      font-family: var(--mono);
+      transition: border-color .12s, box-shadow .12s; width: 100%;
+    }
+    .field input:focus, .field select:focus {
+      border-color: var(--accent2);
+      box-shadow: 0 0 0 3px var(--accentglow);
+    }
+    .field input::placeholder { color: var(--text3); font-family: var(--sans); font-size: 13px; }
+    .field select { font-family: var(--sans); color: var(--text2); }
+    .field select option { background: var(--surface2); }
+
+    .row2 { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+
+    .hdiv { border: none; border-top: 1px solid var(--border); margin: 16px 0; }
+
+    /* ── Buttons ── */
+    .btn {
+      display: inline-flex; align-items: center; justify-content: center;
+      gap: 8px; padding: 10px 18px;
+      border-radius: var(--r2); font-size: 14px; font-weight: 600;
+      border: none; cursor: pointer;
+      transition: background .12s, opacity .12s, box-shadow .12s;
+      font-family: var(--sans); white-space: nowrap; flex-shrink: 0;
+    }
+    .btn svg.i { font-size: 15px; }
+    .btn:disabled { opacity: .35; cursor: not-allowed; }
+    .btn-primary { background: var(--accent); color: #fff; }
+    .btn-primary:hover:not(:disabled) { background: var(--accent2); box-shadow: 0 0 0 3px var(--accentglow); }
+    .btn-ghost { background: var(--surface2); border: 1px solid var(--border2); color: var(--text2); }
+    .btn-ghost:hover:not(:disabled) { border-color: var(--accent2); color: var(--text); }
+    .btn-block { width: 100%; }
+    .action-stack { display: flex; flex-direction: column; gap: 8px; margin-top: 18px; }
+
+    /* ══════════════════════════════════════════════════
+       RESULTS AREA
+    ══════════════════════════════════════════════════ */
+
+    /* Empty state */
+    .empty-state {
+      display: flex; flex-direction: column;
+      align-items: center; justify-content: center;
+      height: 100%; text-align: center; padding: 40px;
+    }
+    .empty-icon {
+      width: 60px; height: 60px; border-radius: 15px;
+      background: var(--surface); border: 1px solid var(--border);
+      display: flex; align-items: center; justify-content: center;
+      font-size: 26px; color: var(--text3); margin-bottom: 16px;
+    }
+    .empty-title { font-size: 16px; font-weight: 600; color: var(--text2); margin-bottom: 7px; }
+    .empty-sub   { font-size: 13.5px; color: var(--text3); line-height: 1.65; max-width: 280px; }
+
+    /* Error banner */
+    .err-banner {
+      display: none; align-items: flex-start; gap: 10px;
+      background: var(--faildim); border: 1px solid var(--failborder);
+      border-radius: var(--r2); padding: 11px 14px;
+      color: var(--fail); font-size: 13.5px; margin-bottom: 14px;
+      line-height: 1.5;
+    }
+    .err-banner.on { display: flex; }
+    .err-banner svg.i { font-size: 17px; flex-shrink: 0; margin-top: 1px; }
+
+    /* Progress bar */
+    .prog-wrap { margin-bottom: 14px; }
+    .prog-meta { display: flex; justify-content: space-between; font-size: 12px; color: var(--text3); margin-bottom: 6px; }
+    .prog-track { height: 3px; background: var(--border); border-radius: 99px; overflow: hidden; }
+    .prog-fill  { height: 100%; background: linear-gradient(90deg, var(--accent), var(--accent2)); border-radius: 99px; transition: width .3s ease; width: 0%; }
+
+    /* Test rows */
+    .test-list { display: flex; flex-direction: column; gap: 5px; }
+    .test-row { border: 1px solid var(--border); border-radius: var(--r2); overflow: hidden; transition: border-color .15s; }
+    .test-row.s-pass { border-color: var(--passborder); }
+    .test-row.s-fail { border-color: var(--failborder); }
+    .test-row.s-warn { border-color: var(--warnborder); }
+
+    .test-hd {
+      display: flex; align-items: center; gap: 9px;
+      padding: 10px 13px; cursor: pointer; user-select: none;
+      background: var(--surface); transition: background .1s;
+    }
+    .test-hd:hover { background: var(--surface2); }
+
+    .test-idx { font-size: 11.5px; color: var(--text3); font-family: var(--mono); min-width: 22px; }
+
+    /* Status pills */
+    .pill {
+      display: inline-flex; align-items: center; gap: 4px;
+      padding: 3px 9px; border-radius: 99px;
+      font-size: 11px; font-weight: 700; letter-spacing: .04em;
+      min-width: 58px; justify-content: center;
+    }
+    .pill svg.i { font-size: 10px; }
+    .pill-run  { background: rgba(91,109,242,.14); color: var(--accent2); border: 1px solid rgba(91,109,242,.3); }
+    .pill-pass { background: var(--passdim);  color: var(--pass); border: 1px solid var(--passborder); }
+    .pill-fail { background: var(--faildim);  color: var(--fail); border: 1px solid var(--failborder); }
+    .pill-warn { background: var(--warndim);  color: var(--warn); border: 1px solid var(--warnborder); }
+    .pill-skip { background: rgba(122,135,174,.1); color: var(--skip); border: 1px solid var(--border2); }
+
+    .test-title { flex: 1; font-size: 13.5px; color: var(--text2); }
+    .test-tid   { font-size: 11.5px; color: var(--text3); font-family: var(--mono); }
+    .test-ms    { font-size: 11.5px; color: var(--text3); font-family: var(--mono); min-width: 52px; text-align: right; }
+    .chev       { color: var(--text3); font-size: 14px; transition: transform .15s; flex-shrink: 0; }
+    .test-row.open .chev { transform: rotate(90deg); }
+
+    .test-body {
+      display: none; padding: 10px 14px 12px 46px;
+      background: rgba(0,0,0,.25); border-top: 1px solid var(--border);
+    }
+    .test-row.open .test-body { display: block; }
+    .test-body pre {
+      font-family: var(--mono); font-size: 12.5px;
+      color: var(--text2);          /* was text3 — lifted to text2 for readability */
+      white-space: pre-wrap; word-break: break-word; line-height: 1.75;
+    }
+
+    /* Summary row */
+    .sum-row {
+      display: none; gap: 7px; align-items: center; flex-wrap: wrap;
+      padding: 11px 14px; margin-bottom: 16px;
+      background: var(--surface); border: 1px solid var(--border); border-radius: var(--r2);
+    }
+    .sum-row.on { display: flex; }
+    .chip {
+      display: inline-flex; align-items: center; gap: 5px;
+      padding: 3px 11px; border-radius: 99px;
+      font-size: 12.5px; font-weight: 600;
+    }
+    .chip .n { font-family: var(--mono); font-size: 13px; }
+    .chip-pass { background: var(--passdim); color: var(--pass); }
+    .chip-fail { background: var(--faildim); color: var(--fail); }
+    .chip-warn { background: var(--warndim); color: var(--warn); }
+    .chip-skip { background: rgba(122,135,174,.1); color: var(--skip); border: 1px solid var(--border2); }
+    .sum-time  { margin-left: auto; font-size: 12px; color: var(--text3); font-family: var(--mono); display: flex; align-items: center; gap: 5px; }
+
+    /* Block title */
+    .block-title {
+      font-size: 12px; font-weight: 700;
+      text-transform: uppercase; letter-spacing: .08em;
+      color: var(--text3); margin-bottom: 8px;
+      display: flex; align-items: center; gap: 7px;
+    }
+    .block-title svg.i { font-size: 14px; }
+
+    /* Compat report table */
+    .rpt-wrap { display: none; margin-bottom: 18px; }
+    .rpt-wrap.on { display: block; }
+    .rpt-table { width: 100%; border-collapse: collapse; border: 1px solid var(--border); border-radius: var(--r2); overflow: hidden; }
+    .rpt-table td { padding: 9px 13px; font-size: 13px; border-bottom: 1px solid var(--border); }
+    .rpt-table tr:last-child td { border-bottom: none; }
+    .rpt-table .rk { background: var(--surface); color: var(--text2); width: 165px; }
+    .rpt-table .rv { background: var(--surface2); color: var(--accent2); font-family: var(--mono); font-size: 12.5px; word-break: break-all; }
+
+    /* E2E card */
+    .e2e-wrap { display: none; margin-bottom: 18px; }
+    .e2e-wrap.on { display: block; }
+    .e2e-card {
+      background: linear-gradient(135deg, rgba(52,232,122,.07) 0%, rgba(52,210,220,.04) 100%);
+      border: 1px solid var(--passborder); border-radius: var(--r); padding: 16px 18px;
+    }
+    .e2e-top  { display: flex; align-items: center; gap: 10px; margin-bottom: 7px; }
+    .e2e-icon { width: 28px; height: 28px; background: var(--passdim); border: 1px solid var(--passborder); border-radius: 7px; display: flex; align-items: center; justify-content: center; color: var(--pass); font-size: 14px; flex-shrink: 0; }
+    .e2e-ttl  { font-size: 14px; font-weight: 700; color: var(--pass); }
+    .e2e-desc { font-size: 12.5px; color: var(--text2); margin-bottom: 12px; line-height: 1.6; }
+
+    .url-box {
+      background: rgba(0,0,0,.3); border: 1px solid var(--passborder);
+      border-radius: var(--r2); padding: 10px 13px;
+      font-family: var(--mono); font-size: 11.5px;
+      color: var(--pass); word-break: break-all;
+      cursor: pointer; transition: border-color .12s;
+    }
+    .url-box:hover { border-color: var(--pass); }
+
+    .url-acts { display: flex; gap: 8px; margin-top: 10px; align-items: center; flex-wrap: wrap; }
+    .url-acts a, .url-acts button {
+      display: inline-flex; align-items: center; gap: 5px;
+      font-size: 12.5px; color: var(--text2);
+      text-decoration: none; background: none; border: none;
+      cursor: pointer; padding: 0; font-family: var(--sans);
+      transition: color .1s;
+    }
+    .url-acts a:hover, .url-acts button:hover { color: var(--pass); }
+    .url-acts svg.i { font-size: 13px; }
+    .url-acts .sep { color: var(--border2); }
+    .copied-flash { color: var(--pass) !important; font-weight: 600; }
+
+    /* ══════════════════════════════════════════════════
+       UPLOAD
+    ══════════════════════════════════════════════════ */
+    .dz {
+      border: 2px dashed var(--border2); border-radius: var(--r);
+      padding: 36px 24px; text-align: center; cursor: pointer;
+      position: relative;
+      transition: border-color .12s, background .12s;
+    }
+    .dz:hover, .dz.drag { border-color: var(--accent2); background: rgba(91,109,242,.05); }
+    .dz input[type=file] { position: absolute; inset: 0; opacity: 0; cursor: pointer; }
+    .dz-ic  { font-size: 32px; color: var(--text3); display: flex; justify-content: center; margin-bottom: 10px; }
+    .dz-txt { font-size: 13.5px; color: var(--text2); }
+    .dz-txt span { color: var(--accent2); font-weight: 600; }
+    .dz-file {
+      margin-top: 12px; display: inline-flex; align-items: center; gap: 7px;
+      padding: 5px 13px; background: var(--surface2); border: 1px solid var(--border2);
+      border-radius: 99px; font-family: var(--mono); font-size: 12.5px; color: var(--accent2);
+    }
+
+    .up-result { display: none; margin-top: 14px; }
+    .up-result.on { display: block; }
+    .up-success {
+      background: linear-gradient(135deg, rgba(52,232,122,.07), rgba(52,210,220,.04));
+      border: 1px solid var(--passborder); border-radius: var(--r); padding: 16px 18px;
+    }
+    .up-hd { display: flex; align-items: center; gap: 8px; margin-bottom: 10px; font-size: 14px; font-weight: 700; color: var(--pass); }
+    .up-meta { font-size: 12px; color: var(--text2); margin-top: 8px; display: flex; flex-wrap: wrap; gap: 14px; font-family: var(--mono); }
+    .up-meta span { display: flex; align-items: center; gap: 5px; }
+
+    /* About page body text */
+    .about-p { font-size: 13.5px; color: var(--textp); line-height: 1.7; margin-bottom: 20px; }
+
+    /* Ensure about pane max-width doesn't overflow on mobile */
+    @media (max-width: 767px) {
+      .pane-body [style*="max-width"] { max-width: 100% !important; }
+    }
+
+    /* ── Spinner ── */
+    @keyframes spin { to { transform: rotate(360deg); } }
+    .spin { display: inline-block; width: 13px; height: 13px; border: 2px solid rgba(255,255,255,.2); border-top-color: #fff; border-radius: 50%; animation: spin .5s linear infinite; flex-shrink: 0; }
+
+    /* Panel views */
+    .panel-view { display: none; height: 100%; flex-direction: column; }
+    .panel-view.on { display: flex; }
+
+    /* Subtle background gradient */
+    body::before {
+      content: ''; position: fixed; inset: 0; pointer-events: none; z-index: 0;
+      background:
+        radial-gradient(ellipse 55% 45% at 75% 15%, rgba(80,70,240,.07) 0%, transparent 65%),
+        radial-gradient(ellipse 45% 55% at 15% 85%, rgba(130,80,240,.05) 0%, transparent 65%);
+    }
+
+    /* ══════════════════════════════════════════════════
+       RESPONSIVE — Tablet & Mobile
+    ══════════════════════════════════════════════════ */
+
+    /* Sidebar overlay — base styles always present */
+    .sidebar-overlay {
+      display: none;
+      position: fixed; inset: 0;
+      background: rgba(0,0,0,.55);
+      z-index: 185;
+    }
+    .sidebar-overlay.on { display: block; }
+
+    /* Bottom nav — hidden by default (desktop), shown on mobile */
+    .bottom-nav { display: none; }
+
+    /* Tablet: 768px–1023px */
+    @media (max-width: 1023px) {
+      :root { --sidebar-w: 0px; }
+
+      .menu-toggle { display: flex; }
+
+      .sidebar {
+        transform: translateX(-100%);
+        width: 240px;
+        box-shadow: 4px 0 24px rgba(0,0,0,.5);
+      }
+      .sidebar.open {
+        transform: translateX(0);
+      }
+
+      .main { left: 0; }
+    }
+
+    /* Mobile: <768px — single column, scrollable */
+    @media (max-width: 767px) {
+      html, body { height: auto; overflow: auto; }
+
+      .main {
+        position: relative;
+        top: auto; left: auto; right: auto; bottom: auto;
+        flex-direction: column;
+        overflow: visible;
+        margin-top: var(--topbar-h);
+        padding-bottom: 65px;
+      }
+
+      .pane-left {
+        width: 100%;
+        border-right: none;
+        border-bottom: 1px solid var(--border);
+        overflow: visible;
+        height: auto;
+      }
+      .pane-left-body { padding: 16px; }
+
+      .pane-right {
+        flex: none;
+        overflow: visible;
+        height: auto;
+      }
+
+      .panel-view {
+        height: auto;
+        min-height: 50vh;
+      }
+
+      .pane-body {
+        overflow: visible;
+        padding: 14px 16px 32px;
+      }
+
+      .row2 { grid-template-columns: 1fr; }
+
+      .empty-state { min-height: 50vh; }
+
+      .brand-name { font-size: 15px; }
+
+      .sidebar { display: none !important; }
+
+      .bottom-nav {
+        display: flex;
+        position: fixed; bottom: 0; left: 0; right: 0;
+        background: var(--panel);
+        border-top: 1px solid var(--border);
+        z-index: 200;
+      }
+      .bnav-item {
+        flex: 1; display: flex; flex-direction: column;
+        align-items: center; justify-content: center;
+        gap: 4px; padding: 10px 8px 12px;
+        font-size: 11px; font-weight: 500; color: var(--text3);
+        cursor: pointer; border: none; background: none;
+        font-family: var(--sans); transition: color .12s;
+      }
+      .bnav-item svg.i { font-size: 20px; }
+      .bnav-item.active { color: var(--accent2); }
+      .bnav-item:hover  { color: var(--text2); }
+    }
+
+    /* Very small screens */
+    @media (max-width: 400px) {
+      .pane-left-body { padding: 12px; }
+      .pane-body { padding: 12px 12px 32px; }
+      .ready-badge { display: none; }
+    }
+  </style>
+</head>
+<body>
+
+<!-- Sidebar overlay (mobile/tablet) -->
+<div class="sidebar-overlay" id="sidebar-overlay" onclick="closeSidebar()"></div>
+
+<!-- ── Topbar ── -->
+<div class="topbar">
+  <button class="menu-toggle" id="menu-toggle" onclick="toggleSidebar()" aria-label="Menu">
+    <svg class="i"><use href="#ic-menu"/></svg>
+  </button>
+  <div class="brand">
+    <div class="brand-mark">
+      <svg class="i" style="font-size:16px"><use href="#ic-bucket"/></svg>
+    </div>
+    <div class="brand-name">S3Forge <em>Verify</em></div>
+  </div>
+  <div class="topbar-mid"></div>
+  <div class="topbar-right">
+    <div class="ready-badge">
+      <span class="dot"></span>
+      Ready
+    </div>
+  </div>
+</div>
+
+<!-- ── Sidebar ── -->
+<nav class="sidebar" id="sidebar">
+  <div class="nav-group-label">Verify</div>
+  <button class="nav-item active" data-view="probe" onclick="switchView('probe')">
+    <svg class="i"><use href="#ic-shield"/></svg>
+    Run Probe
+  </button>
+  <button class="nav-item" data-view="upload" onclick="switchView('upload')">
+    <svg class="i"><use href="#ic-upload"/></svg>
+    Manual Upload
+  </button>
+  <div class="nav-group-label">Info</div>
+  <button class="nav-item" data-view="about" onclick="switchView('about')">
+    <svg class="i"><use href="#ic-activity"/></svg>
+    About
+  </button>
+  <div class="conn-card">
+    <div class="conn-card-inner">
+      <div class="conn-label">Connection</div>
+      <div class="conn-row">
+        <svg class="i"><use href="#ic-globe"/></svg>
+        <span class="conn-val" id="conn-endpoint"><span class="conn-empty">not set</span></span>
+      </div>
+      <div class="conn-row">
+        <svg class="i"><use href="#ic-bucket"/></svg>
+        <span class="conn-val" id="conn-bucket"><span class="conn-empty">not set</span></span>
+      </div>
+    </div>
+  </div>
+</nav>
+
+<!-- ── Main ── -->
+<div class="main" id="main">
+
+  <!-- Left pane: credentials form -->
+  <div class="pane-left">
+    <div class="pane-left-body">
+
+      <div class="fsec-title">
+        <svg class="i"><use href="#ic-globe"/></svg> Endpoint
+      </div>
+      <div class="field">
+        <label class="flabel"><svg class="i"><use href="#ic-globe"/></svg> Endpoint URL</label>
+        <input id="endpoint" type="url" placeholder="https://your-bucket-host.example.com" autocomplete="off" spellcheck="false"/>
+      </div>
+      <div class="row2">
+        <div class="field">
+          <label class="flabel"><svg class="i"><use href="#ic-bucket"/></svg> Bucket</label>
+          <input id="bucket" type="text" placeholder="my-bucket" autocomplete="off" spellcheck="false"/>
+        </div>
+        <div class="field">
+          <label class="flabel"><svg class="i"><use href="#ic-server"/></svg> Region</label>
+          <input id="region" type="text" placeholder="us-east-1" value="us-east-1" autocomplete="off" spellcheck="false"/>
+        </div>
+      </div>
+
+      <hr class="hdiv"/>
+
+      <div class="fsec-title">
+        <svg class="i"><use href="#ic-key"/></svg> Credentials
+      </div>
+      <div class="field">
+        <label class="flabel"><svg class="i"><use href="#ic-key"/></svg> Access Key ID</label>
+        <input id="accessKeyId" type="text" placeholder="YOUR_ACCESS_KEY_ID" autocomplete="off" spellcheck="false"/>
+      </div>
+      <div class="field">
+        <label class="flabel"><svg class="i"><use href="#ic-key"/></svg> Secret Access Key</label>
+        <input id="secretAccessKey" type="password" placeholder="YOUR_SECRET_ACCESS_KEY" autocomplete="off"/>
+      </div>
+      <div class="field">
+        <label class="flabel">
+          <svg class="i"><use href="#ic-key"/></svg> Session Token
+          <span class="opt-tag">optional</span>
+        </label>
+        <input id="sessionToken" type="password" placeholder="Temporary credentials only" autocomplete="off"/>
+      </div>
+
+      <hr class="hdiv"/>
+
+      <div class="fsec-title">
+        <svg class="i"><use href="#ic-settings"/></svg> Options
+      </div>
+      <div class="field">
+        <label class="flabel"><svg class="i"><use href="#ic-globe"/></svg> Addressing style</label>
+        <select id="forcePathStyle">
+          <option value="">Auto-detect</option>
+          <option value="true">Path style  —  endpoint/bucket/key</option>
+          <option value="false">Virtual-hosted  —  bucket.endpoint/key</option>
+        </select>
+      </div>
+
+      <!-- Action buttons — probe -->
+      <div class="action-stack" id="probe-actions">
+        <button class="btn btn-primary btn-block" id="run-btn">
+          <svg class="i" id="run-icon-svg"><use href="#ic-play"/></svg>
+          <span id="run-spin" style="display:none"><span class="spin"></span></span>
+          Run full probe
+        </button>
+        <button class="btn btn-ghost btn-block" id="creds-btn">
+          <svg class="i"><use href="#ic-shield"/></svg>
+          Verify credentials only
+        </button>
+      </div>
+
+    </div>
+  </div>
+
+  <!-- Right pane: views -->
+  <div class="pane-right">
+
+    <!-- ══ Probe view ══ -->
+    <div class="panel-view on" id="view-probe">
+      <div class="pane-header">
+        <div class="pane-title">
+          <svg class="i"><use href="#ic-activity"/></svg>
+          Probe results
+        </div>
+      </div>
+      <div class="pane-body">
+
+        <div class="empty-state" id="empty-state">
+          <div class="empty-icon"><svg class="i" style="font-size:24px"><use href="#ic-shield"/></svg></div>
+          <div class="empty-title">No probe run yet</div>
+          <div class="empty-sub">Fill in your bucket credentials on the left, then click <strong style="color:var(--text2)">Run full probe</strong> to verify your S3-compatible service end-to-end.</div>
+        </div>
+
+        <div id="results-area" style="display:none">
+          <div class="err-banner" id="probe-err">
+            <svg class="i"><use href="#ic-warn"/></svg>
+            <span id="probe-err-msg"></span>
+          </div>
+
+          <div class="prog-wrap" id="prog-wrap" style="display:none">
+            <div class="prog-meta">
+              <span id="prog-lbl">Running…</span>
+              <span id="prog-frac"></span>
+            </div>
+            <div class="prog-track"><div class="prog-fill" id="prog-fill"></div></div>
+          </div>
+
+          <div class="sum-row" id="sum-row">
+            <span class="chip chip-pass"><span class="n" id="s-pass">0</span> passed</span>
+            <span class="chip chip-fail"><span class="n" id="s-fail">0</span> failed</span>
+            <span class="chip chip-warn"><span class="n" id="s-warn">0</span> warned</span>
+            <span class="chip chip-skip"><span class="n" id="s-skip">0</span> skipped</span>
+            <span class="sum-time"><svg class="i"><use href="#ic-clock"/></svg><span id="s-time"></span></span>
+          </div>
+
+          <div class="test-list" id="test-list"></div>
+
+          <div class="rpt-wrap" id="rpt-wrap">
+            <div class="block-title" style="margin-top:18px">
+              <svg class="i"><use href="#ic-server"/></svg> Compatibility report
+            </div>
+            <table class="rpt-table"><tbody id="rpt-body"></tbody></table>
+          </div>
+
+          <div class="e2e-wrap" id="e2e-wrap">
+            <div class="block-title" style="margin-top:18px">
+              <svg class="i"><use href="#ic-link"/></svg> End-to-end proof URL
+            </div>
+            <div class="e2e-card">
+              <div class="e2e-top">
+                <div class="e2e-icon"><svg class="i"><use href="#ic-link"/></svg></div>
+                <div class="e2e-ttl">Presigned GET URL</div>
+              </div>
+              <div class="e2e-desc">Proves the full chain — credentials accepted, object stored, signing works, download resolves. Valid for 5 minutes.</div>
+              <div class="url-box" id="e2e-box"></div>
+              <div class="url-acts">
+                <button id="e2e-copy"><svg class="i"><use href="#ic-copy"/></svg><span id="e2e-copy-txt">Copy URL</span></button>
+                <span class="sep">·</span>
+                <a id="e2e-open" href="#" target="_blank" rel="noopener"><svg class="i"><use href="#ic-external"/></svg>Open in new tab</a>
+              </div>
+            </div>
+          </div>
+        </div>
+
+      </div>
+    </div>
+
+    <!-- ══ Upload view ══ -->
+    <div class="panel-view" id="view-upload">
+      <div class="pane-header">
+        <div class="pane-title"><svg class="i"><use href="#ic-upload"/></svg> Manual upload</div>
+      </div>
+      <div class="pane-body">
+        <div class="err-banner" id="up-err">
+          <svg class="i"><use href="#ic-warn"/></svg>
+          <span id="up-err-msg"></span>
+        </div>
+        <p style="font-size:13.5px;color:var(--textp);margin-bottom:16px;line-height:1.7">
+          Upload any file to your bucket using the credentials on the left.
+          On success you get a presigned GET URL valid for 1 hour —
+          open it to confirm the full download path works end-to-end.
+        </p>
+        <div class="dz" id="dz">
+          <input type="file" id="file-input"/>
+          <div class="dz-ic"><svg class="i" style="font-size:32px"><use href="#ic-upload"/></svg></div>
+          <div class="dz-txt">Drop a file here or <span>click to browse</span></div>
+          <div id="dz-info"></div>
+        </div>
+        <div style="margin-top:12px">
+          <button class="btn btn-primary btn-block" id="up-btn" disabled>
+            <svg class="i" id="up-icon-svg"><use href="#ic-upload"/></svg>
+            <span id="up-spin" style="display:none"><span class="spin"></span></span>
+            Upload file
+          </button>
+        </div>
+        <div class="up-result" id="up-result">
+          <div class="up-success">
+            <div class="up-hd"><svg class="i"><use href="#ic-check"/></svg> Uploaded successfully</div>
+            <div class="url-box" id="up-url-box"></div>
+            <div class="up-meta">
+              <span><svg class="i"><use href="#ic-file"/></svg><span id="up-key"></span></span>
+              <span><svg class="i"><use href="#ic-server"/></svg><span id="up-size"></span></span>
+              <span><svg class="i"><use href="#ic-clock"/></svg>presigned GET · 1 hour</span>
+            </div>
+            <div class="url-acts" style="margin-top:10px">
+              <button id="up-copy"><svg class="i"><use href="#ic-copy"/></svg><span id="up-copy-txt">Copy URL</span></button>
+              <span class="sep">·</span>
+              <a id="up-open" href="#" target="_blank" rel="noopener"><svg class="i"><use href="#ic-external"/></svg>Open in new tab</a>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- ══ About view ══ -->
+    <div class="panel-view" id="view-about">
+      <div class="pane-header">
+        <div class="pane-title"><svg class="i"><use href="#ic-activity"/></svg> About S3Forge Verify</div>
+      </div>
+      <div class="pane-body" style="max-width:620px">
+        <div style="margin-bottom:20px">
+          <div style="font-size:17px;font-weight:700;color:var(--text);margin-bottom:8px">S3Forge Verify</div>
+          <p class="about-p">
+            End-to-end verifier for S3-compatible services built with the official AWS SDK v3.
+            It runs the same operations your application uses — proving that your service
+            behaves correctly, not just that it responds to pings.
+          </p>
+        </div>
+        <div class="block-title" style="margin-bottom:8px"><svg class="i"><use href="#ic-shield"/></svg> What it tests</div>
+        <table class="rpt-table" style="margin-bottom:22px">
+          <tbody>
+            <tr><td class="rk">endpoint-style</td><td class="rv">Path-style vs virtual-hosted addressing auto-detect</td></tr>
+            <tr><td class="rk">credentials</td><td class="rv">HeadBucket — key/secret valid, bucket exists</td></tr>
+            <tr><td class="rk">bucket-region</td><td class="rv">GetBucketLocation vs signing region match</td></tr>
+            <tr><td class="rk">put-get</td><td class="rv">PutObject → GetObject → byte-compare, ETag, checksums</td></tr>
+            <tr><td class="rk">head-list</td><td class="rv">HeadObject metadata + ListObjectsV2</td></tr>
+            <tr><td class="rk">copy</td><td class="rv">Server-side CopyObject</td></tr>
+            <tr><td class="rk">presigned</td><td class="rv">Presigned PUT + GET URLs via fetch()</td></tr>
+            <tr><td class="rk">multipart</td><td class="rv">CreateMultipartUpload → UploadPart × 2 → Complete</td></tr>
+            <tr><td class="rk">cleanup</td><td class="rv">Abort orphaned parts, batch delete, verify empty</td></tr>
+          </tbody>
+        </table>
+        <div class="block-title" style="margin-bottom:8px"><svg class="i"><use href="#ic-server"/></svg> Config precedence</div>
+        <div class="url-box" style="cursor:default;color:var(--text2);margin-bottom:22px">
+          CLI flags → S3_POC_* env vars → config.json
+        </div>
+        <div class="block-title" style="margin-bottom:8px"><svg class="i"><use href="#ic-activity"/></svg> Exit codes (CLI)</div>
+        <table class="rpt-table">
+          <tbody>
+            <tr><td class="rk" style="font-family:var(--mono)">0</td><td class="rv">All tests passed (warnings ok)</td></tr>
+            <tr><td class="rk" style="font-family:var(--mono)">1</td><td class="rv">At least one test failed</td></tr>
+            <tr><td class="rk" style="font-family:var(--mono)">2</td><td class="rv">Config error (missing endpoint, bucket, etc.)</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+
+  </div><!-- /pane-right -->
+</div><!-- /main -->
+
+<!-- Mobile bottom nav -->
+<div class="bottom-nav" id="bottom-nav">
+  <button class="bnav-item active" data-view="probe" onclick="switchView('probe')">
+    <svg class="i"><use href="#ic-shield"/></svg>Probe
+  </button>
+  <button class="bnav-item" data-view="upload" onclick="switchView('upload')">
+    <svg class="i"><use href="#ic-upload"/></svg>Upload
+  </button>
+  <button class="bnav-item" data-view="about" onclick="switchView('about')">
+    <svg class="i"><use href="#ic-activity"/></svg>About
+  </button>
+</div>
+
+<script>
+'use strict';
+
+/* ── Sidebar (tablet) ────────────────────────────────────────────────── */
+function toggleSidebar() {
+  const sb = document.getElementById('sidebar');
+  const ov = document.getElementById('sidebar-overlay');
+  const isOpen = sb.classList.contains('open');
+  sb.classList.toggle('open', !isOpen);
+  ov.classList.toggle('on',  !isOpen);
+}
+function closeSidebar() {
+  document.getElementById('sidebar').classList.remove('open');
+  document.getElementById('sidebar-overlay').classList.remove('on');
+}
+
+/* ── View switching ──────────────────────────────────────────────────── */
+function switchView(name) {
+  // Sidebar nav
+  document.querySelectorAll('.nav-item[data-view]').forEach(b =>
+    b.classList.toggle('active', b.dataset.view === name));
+  // Bottom nav
+  document.querySelectorAll('.bnav-item[data-view]').forEach(b =>
+    b.classList.toggle('active', b.dataset.view === name));
+  // Panel views
+  document.querySelectorAll('.panel-view').forEach(p => p.classList.remove('on'));
+  document.getElementById('view-' + name).classList.add('on');
+  // Action buttons — only probe actions live in the left pane now
+  document.getElementById('probe-actions').style.display = name === 'probe' ? '' : 'none';
+  // Close sidebar on mobile after selection
+  closeSidebar();
+}
+
+/* ── Credentials ─────────────────────────────────────────────────────── */
+function creds() {
+  return {
+    endpoint:        g('endpoint'),
+    bucket:          g('bucket'),
+    region:          g('region') || 'us-east-1',
+    accessKeyId:     g('accessKeyId'),
+    secretAccessKey: document.getElementById('secretAccessKey').value,
+    sessionToken:    document.getElementById('sessionToken').value,
+    forcePathStyle:  g('forcePathStyle') || null,
+    prefix:          's3forge-verify',
+  };
+}
+function g(id) { return document.getElementById(id).value.trim(); }
+
+/* Live sidebar connection summary */
+['endpoint', 'bucket'].forEach(id => {
+  document.getElementById(id).addEventListener('input', updateConn);
+});
+function updateConn() {
+  const ep = g('endpoint');
+  const bk = g('bucket');
+  document.getElementById('conn-endpoint').innerHTML =
+    ep ? `<span style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${esc(ep.replace(/^https?:\/\//,''))}</span>`
+       : '<span class="conn-empty">not set</span>';
+  document.getElementById('conn-bucket').innerHTML =
+    bk ? esc(bk) : '<span class="conn-empty">not set</span>';
+}
+
+/* ── Helpers ─────────────────────────────────────────────────────────── */
+const fmtMs = ms => ms >= 1000 ? (ms/1000).toFixed(2)+' s' : Math.round(ms)+' ms';
+const fmtBy = n  => n < 1024 ? n+' B' : n < 1048576 ? (n/1024).toFixed(1)+' KB' : (n/1048576).toFixed(2)+' MB';
+const esc   = s  => String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
+
+function copyURL(text, btn, txtEl) {
+  navigator.clipboard.writeText(text).catch(() => {});
+  const orig = txtEl.textContent;
+  txtEl.textContent = 'Copied!';
+  btn.classList.add('copied-flash');
+  setTimeout(() => { txtEl.textContent = orig; btn.classList.remove('copied-flash'); }, 2000);
+}
+
+/* ── Probe ───────────────────────────────────────────────────────────── */
+const runBtn     = document.getElementById('run-btn');
+const credsBtn   = document.getElementById('creds-btn');
+const probeErr   = document.getElementById('probe-err');
+const probeEMsg  = document.getElementById('probe-err-msg');
+const progWrap   = document.getElementById('prog-wrap');
+const progFill   = document.getElementById('prog-fill');
+const progFrac   = document.getElementById('prog-frac');
+const progLbl    = document.getElementById('prog-lbl');
+const sumRow     = document.getElementById('sum-row');
+const rptWrap    = document.getElementById('rpt-wrap');
+const e2eWrap    = document.getElementById('e2e-wrap');
+const testList   = document.getElementById('test-list');
+const emptyState = document.getElementById('empty-state');
+const resultsArea= document.getElementById('results-area');
+
+const PILL_IC = {
+  pass: `<svg class="i" style="font-size:10px"><use href="#ic-check"/></svg>`,
+  fail: `<svg class="i" style="font-size:10px"><use href="#ic-x"/></svg>`,
+  warn: `<svg class="i" style="font-size:10px"><use href="#ic-warn"/></svg>`,
+  skip: '',
+};
+function pill(status) {
+  const cls = { pass:'pass', fail:'fail', warn:'warn', skip:'skip' }[status] ?? 'run';
+  const lbl = { pass:'PASS', fail:'FAIL', warn:'WARN', skip:'SKIP' }[status] ?? '…';
+  return `<span class="pill pill-${cls}">${(PILL_IC[status]||'')}${lbl}</span>`;
+}
+
+function mkRow(idx, id, title) {
+  const el = document.createElement('div');
+  el.className = 'test-row'; el.id = 'row-' + id;
+  el.innerHTML = `
+    <div class="test-hd" onclick="this.closest('.test-row').classList.toggle('open')">
+      <span class="test-idx">${String(idx).padStart(2,'0')}</span>
+      <span id="pill-${id}" class="pill pill-run">…</span>
+      <span class="test-title">${esc(title)}</span>
+      <span class="test-tid">${esc(id)}</span>
+      <span class="test-ms" id="ms-${id}"></span>
+      <svg class="i chev"><use href="#ic-chevron"/></svg>
+    </div>
+    <div class="test-body"><pre id="lines-${id}"></pre></div>`;
+  return el;
+}
+
+function setBusy(b) {
+  runBtn.disabled = credsBtn.disabled = b;
+  document.getElementById('run-icon-svg').style.display = b ? 'none' : '';
+  document.getElementById('run-spin').style.display     = b ? '' : 'none';
+}
+
+async function runProbe(only) {
+  switchView('probe');
+  emptyState.style.display = 'none';
+  resultsArea.style.display = '';
+  probeErr.classList.remove('on');
+  testList.innerHTML = '';
+  sumRow.classList.remove('on');
+  rptWrap.classList.remove('on');
+  e2eWrap.classList.remove('on');
+  progWrap.style.display = '';
+  progFill.style.width = '0%';
+  progLbl.textContent = 'Running…';
+  progFrac.textContent = '';
+  setBusy(true);
+
+  const counts = { pass:0, fail:0, warn:0, skip:0 };
+  const startMs = Date.now();
+
+  try {
+    const resp = await fetch('/run-probe', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ ...creds(), only }),
+    });
+    if (!resp.ok) throw new Error((await resp.text()) || `HTTP ${resp.status}`);
+
+    const reader = resp.body.getReader();
+    const dec = new TextDecoder();
+    let buf = '';
+
+    while (true) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      buf += dec.decode(value, { stream: true });
+      const msgs = buf.split('\n\n'); buf = msgs.pop();
+
+      for (const raw of msgs) {
+        if (!raw.trim()) continue;
+        const eM = raw.match(/^event: (.+)$/m);
+        const dM = raw.match(/^data: (.+)$/m);
+        if (!eM || !dM) continue;
+        const ev = eM[1].trim();
+        let d; try { d = JSON.parse(dM[1]); } catch { continue; }
+
+        if (ev === 'config-error') {
+          probeEMsg.textContent = d.message;
+          probeErr.classList.add('on');
+          progWrap.style.display = 'none';
+          break;
+        }
+        if (ev === 'test-start') {
+          testList.appendChild(mkRow(d.index, d.id, d.title));
+          progFrac.textContent = `${d.index} / ${d.total}`;
+          progFill.style.width = ((d.index-1) / d.total * 100) + '%';
+        }
+        if (ev === 'test-result') {
+          const pEl = document.getElementById('pill-'  + d.id);
+          const mEl = document.getElementById('ms-'    + d.id);
+          const lEl = document.getElementById('lines-' + d.id);
+          const rEl = document.getElementById('row-'   + d.id);
+          if (pEl) pEl.outerHTML = pill(d.status).replace('class="pill', `id="pill-${d.id}" class="pill"`);
+          if (mEl) mEl.textContent  = fmtMs(d.ms);
+          if (lEl) lEl.textContent  = (d.lines ?? []).join('\n');
+          if (rEl) {
+            rEl.classList.add('s-'+d.status);
+            if (d.status === 'fail') rEl.classList.add('open');
+          }
+          counts[d.status] = (counts[d.status]||0) + 1;
+        }
+        if (ev === 'done') {
+          progFill.style.width = '100%'; progLbl.textContent = 'Complete';
+          document.getElementById('s-pass').textContent = counts.pass;
+          document.getElementById('s-fail').textContent = counts.fail;
+          document.getElementById('s-warn').textContent = counts.warn;
+          document.getElementById('s-skip').textContent = counts.skip;
+          document.getElementById('s-time').textContent = fmtMs(Date.now() - startMs);
+          sumRow.classList.add('on');
+
+          const rk = Object.keys(d.report ?? {});
+          if (rk.length) {
+            document.getElementById('rpt-body').innerHTML =
+              rk.map(k => `<tr><td class="rk">${esc(k)}</td><td class="rv">${esc(d.report[k])}</td></tr>`).join('');
+            rptWrap.classList.add('on');
+          }
+          if (d.presignedUrl) {
+            const box  = document.getElementById('e2e-box');
+            const copy = document.getElementById('e2e-copy');
+            const ctxt = document.getElementById('e2e-copy-txt');
+            const open = document.getElementById('e2e-open');
+            box.textContent = d.presignedUrl; open.href = d.presignedUrl;
+            copy.onclick = () => copyURL(d.presignedUrl, copy, ctxt);
+            box.onclick  = () => copyURL(d.presignedUrl, copy, ctxt);
+            e2eWrap.classList.add('on');
+          }
+        }
+      }
+    }
+  } catch (err) {
+    probeEMsg.textContent = err.message;
+    probeErr.classList.add('on');
+    progWrap.style.display = 'none';
+  }
+  setBusy(false);
+}
+
+runBtn.addEventListener('click',   () => runProbe(null));
+credsBtn.addEventListener('click', () => runProbe('endpoint-style,credentials,bucket-region'));
+
+/* ── Manual upload ───────────────────────────────────────────────────── */
+const dz       = document.getElementById('dz');
+const fileInp  = document.getElementById('file-input');
+const dzInfo   = document.getElementById('dz-info');
+const upBtn    = document.getElementById('up-btn');
+const upErr    = document.getElementById('up-err');
+const upEMsg   = document.getElementById('up-err-msg');
+const upResult = document.getElementById('up-result');
+
+let picked = null;
+
+dz.addEventListener('click', e => { if (e.target !== fileInp) fileInp.click(); });
+fileInp.addEventListener('change', () => pick(fileInp.files[0]));
+dz.addEventListener('dragover',  e => { e.preventDefault(); dz.classList.add('drag'); });
+dz.addEventListener('dragleave', () => dz.classList.remove('drag'));
+dz.addEventListener('drop', e => { e.preventDefault(); dz.classList.remove('drag'); if (e.dataTransfer.files[0]) pick(e.dataTransfer.files[0]); });
+
+function pick(f) {
+  if (!f) return;
+  picked = f;
+  dzInfo.innerHTML = `<div class="dz-file"><svg class="i" style="font-size:12px"><use href="#ic-file"/></svg>${esc(f.name)} · ${fmtBy(f.size)}</div>`;
+  upBtn.disabled = false;
+}
+function setUpBusy(b) {
+  upBtn.disabled = b;
+  document.getElementById('up-icon-svg').style.display = b ? 'none' : '';
+  document.getElementById('up-spin').style.display     = b ? '' : 'none';
+}
+
+upBtn.addEventListener('click', async () => {
+  if (!picked) return;
+  upErr.classList.remove('on'); upResult.classList.remove('on');
+  setUpBusy(true);
+  const form = new FormData();
+  Object.entries(creds()).forEach(([k,v]) => { if (v!=null) form.append(k,v); });
+  form.append('file', picked, picked.name);
+  try {
+    const resp = await fetch('/manual-upload', { method:'POST', body:form });
+    const json = await resp.json();
+    if (!resp.ok) throw new Error(json.error ?? `HTTP ${resp.status}`);
+    const box  = document.getElementById('up-url-box');
+    const copy = document.getElementById('up-copy');
+    const ctxt = document.getElementById('up-copy-txt');
+    const open = document.getElementById('up-open');
+    box.textContent = json.presignedUrl; open.href = json.presignedUrl;
+    copy.onclick = () => copyURL(json.presignedUrl, copy, ctxt);
+    box.onclick  = () => copyURL(json.presignedUrl, copy, ctxt);
+    document.getElementById('up-key').textContent  = json.key;
+    document.getElementById('up-size').textContent = fmtBy(json.size);
+    upResult.classList.add('on');
+  } catch (err) {
+    upEMsg.textContent = err.message;
+    upErr.classList.add('on');
+  }
+  setUpBusy(false);
+});
+</script>
+</body>
+</html>

@@ -1,0 +1,41 @@
+{
+  "name": "s3forge-verify",
+  "version": "1.0.0",
+  "description": "End-to-end verifier for S3-compatible storage services — web UI + CLI",
+  "type": "module",
+  "license": "MIT",
+  "engines": {
+    "node": ">=20"
+  },
+  "keywords": [
+    "s3",
+    "s3-compatible",
+    "object-storage",
+    "bucket",
+    "verify",
+    "test",
+    "compatibility",
+    "aws-sdk",
+    "presigned-url",
+    "multipart",
+    "cli",
+    "devtools"
+  ],
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/your-org/s3forge-verify.git"
+  },
+  "bugs": {
+    "url": "https://github.com/your-org/s3forge-verify/issues"
+  },
+  "homepage": "https://github.com/your-org/s3forge-verify#readme",
+  "scripts": {
+    "start": "node server.js",
+    "probe": "node src/index.js"
+  },
+  "dependencies": {
+    "@aws-sdk/client-s3": "^3.725.0",
+    "@aws-sdk/s3-request-presigner": "^3.725.0",
+    "@smithy/node-http-handler": "^4.14.2"
+  }
+}
