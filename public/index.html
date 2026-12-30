@@ -3,9 +3,16 @@
 <head>
   <meta charset="UTF-8"/>
   <meta name="viewport" content="width=device-width,initial-scale=1.0"/>
+  <meta name="description" content="End-to-end verifier for S3-compatible storage services — 9-test probe pipeline, live results, presigned GET proof URL. Web UI + CLI."/>
+  <meta name="theme-color" content="#0d1117"/>
+  <link rel="icon" type="image/svg+xml" href="/favicon.svg"/>
   <title>S3Forge Verify</title>
 
-  <svg hidden xmlns="http://www.w3.org/2000/svg">
+  <!-- Icon sprite. NOTE: the `hidden` attribute is an HTML-namespace UA rule
+       and does NOT hide SVG-namespace elements — without the inline
+       display:none this renders as a 300×150 block that shifts the whole
+       mobile layout down by ~156px. -->
+  <svg hidden style="display:none" aria-hidden="true" xmlns="http://www.w3.org/2000/svg">
     <symbol id="ic-bucket"   viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7h16l-1.5 10.5A2 2 0 0 1 16.52 19H7.48a2 2 0 0 1-1.98-1.5L4 7Z"/><path d="M4 7a8 8 0 0 1 16 0"/></symbol>
     <symbol id="ic-key"      viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><circle cx="7.5" cy="15.5" r="5.5"/><path d="m21 2-9.6 9.6"/><path d="m15.5 7.5 3 3L22 7l-3-3"/></symbol>
     <symbol id="ic-globe"    viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><line x1="2" y1="12" x2="22" y2="12"/><path d="M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z"/></symbol>
@@ -73,6 +80,7 @@
 
       /* ── Sizing ── */
       --sidebar-w:   228px;
+      --pane-left-w: 320px;
       --topbar-h:    54px;
       --r:           10px;
       --r2:          6px;
@@ -238,7 +246,7 @@
 
     /* Left pane — credentials */
     .pane-left {
-      width: 320px; flex-shrink: 0;
+      width: var(--pane-left-w); flex-shrink: 0;
       background: var(--bg2);
       border-right: 1px solid var(--border);
       overflow-y: auto; display: flex; flex-direction: column;
@@ -247,7 +255,7 @@
 
     /* Right pane — results */
     .pane-right {
-      flex: 1; background: var(--bg);
+      flex: 1; min-width: 0; background: var(--bg);
       display: flex; flex-direction: column; overflow: hidden;
     }
     .pane-header {
@@ -515,10 +523,9 @@
     /* About page body text */
     .about-p { font-size: 13.5px; color: var(--textp); line-height: 1.7; margin-bottom: 20px; }
 
-    /* Ensure about pane max-width doesn't overflow on mobile */
-    @media (max-width: 767px) {
-      .pane-body [style*="max-width"] { max-width: 100% !important; }
-    }
+    /* About view: the scrollable pane spans the full width so its scrollbar
+       reaches the pane's right edge; the content column itself is capped. */
+    #view-about > .pane-body > * { max-width: 620px; }
 
     /* ── Spinner ── */
     @keyframes spin { to { transform: rotate(360deg); } }
@@ -537,8 +544,11 @@
     }
 
     /* ══════════════════════════════════════════════════
-       RESPONSIVE — Tablet & Mobile
+       RESPONSIVE — Desktop → Tablet → Mobile
     ══════════════════════════════════════════════════ */
+
+    /* Scroll lock while the drawer sidebar is open (tablet) */
+    body.sb-open { overflow: hidden; }
 
     /* Sidebar overlay — base styles always present */
     .sidebar-overlay {
@@ -552,7 +562,13 @@
     /* Bottom nav — hidden by default (desktop), shown on mobile */
     .bottom-nav { display: none; }
 
-    /* Tablet: 768px–1023px */
+    /* Narrow desktops & tablets: ≤1199px — slim the form pane so results keep room */
+    @media (max-width: 1199px) {
+      :root { --pane-left-w: 280px; }
+      .pane-left-body { padding: 18px 14px; }
+    }
+
+    /* Tablet: ≤1023px — sidebar becomes an overlay drawer */
     @media (max-width: 1023px) {
       :root { --sidebar-w: 0px; }
 
@@ -570,7 +586,7 @@
       .main { left: 0; }
     }
 
-    /* Mobile: <768px — single column, scrollable */
+    /* Mobile: <768px — single column, scrollable, bottom navigation */
     @media (max-width: 767px) {
       html, body { height: auto; overflow: auto; }
 
@@ -580,7 +596,7 @@
         flex-direction: column;
         overflow: visible;
         margin-top: var(--topbar-h);
-        padding-bottom: 65px;
+        padding-bottom: calc(65px + env(safe-area-inset-bottom, 0px));
       }
 
       .pane-left {
@@ -592,8 +608,14 @@
       }
       .pane-left-body { padding: 16px; }
 
+      /* One screen at a time — Upload & About replace the form pane on
+         phones (field values persist in the DOM, so uploads keep working) */
+      body[data-view="upload"] .pane-left,
+      body[data-view="about"] .pane-left { display: none; }
+
       .pane-right {
         flex: none;
+        min-width: 0;
         overflow: visible;
         height: auto;
       }
@@ -603,6 +625,7 @@
         min-height: 50vh;
       }
 
+      .pane-header { padding: 12px 16px; }
       .pane-body {
         overflow: visible;
         padding: 14px 16px 32px;
@@ -610,11 +633,22 @@
 
       .row2 { grid-template-columns: 1fr; }
 
-      .empty-state { min-height: 50vh; }
+      .empty-state { min-height: 50vh; padding: 32px 20px; }
 
       .brand-name { font-size: 15px; }
 
-      .sidebar { display: none !important; }
+      /* One nav per breakpoint — phones use the bottom bar; the sidebar
+         drawer is tablet-only (768–1023px), desktop keeps the full sidebar */
+      .menu-toggle { display: none; }
+      .sidebar { display: none; }
+
+      /* Reports & proof cards — tighter on small screens */
+      .rpt-table .rk { width: 110px; padding: 8px 10px; font-size: 12px; }
+      .rpt-table .rv { padding: 8px 10px; font-size: 11.5px; }
+      .rpt-table td  { padding: 8px 10px; }
+      .e2e-card, .up-success { padding: 14px; }
+      .dz { padding: 26px 16px; }
+      .sum-row { padding: 10px 12px; }
 
       .bottom-nav {
         display: flex;
@@ -622,6 +656,7 @@
         background: var(--panel);
         border-top: 1px solid var(--border);
         z-index: 200;
+        padding-bottom: env(safe-area-inset-bottom, 0px);
       }
       .bnav-item {
         flex: 1; display: flex; flex-direction: column;
@@ -636,11 +671,29 @@
       .bnav-item:hover  { color: var(--text2); }
     }
 
+    /* Small phones: ≤600px — de-clutter test-row headers */
+    @media (max-width: 600px) {
+      .test-tid { display: none; }
+      .test-hd  { gap: 7px; padding: 10px 11px; }
+      .test-body { padding-left: 14px; }
+      .pill { min-width: 52px; padding: 3px 7px; }
+      .chip { font-size: 11.5px; padding: 3px 9px; }
+    }
+
     /* Very small screens */
     @media (max-width: 400px) {
+      .topbar { padding: 0 12px; gap: 8px; }
+      .brand-name { font-size: 14px; }
       .pane-left-body { padding: 12px; }
       .pane-body { padding: 12px 12px 32px; }
       .ready-badge { display: none; }
+    }
+
+    /* Respect reduced-motion preferences */
+    @media (prefers-reduced-motion: reduce) {
+      .ready-badge .dot { animation: none; }
+      .sidebar { transition: none; }
+      .test-row.open .chev { transition: none; }
     }
   </style>
 </head>
@@ -901,7 +954,7 @@
       <div class="pane-header">
         <div class="pane-title"><svg class="i"><use href="#ic-activity"/></svg> About S3Forge Verify</div>
       </div>
-      <div class="pane-body" style="max-width:620px">
+      <div class="pane-body">
         <div style="margin-bottom:20px">
           <div style="font-size:17px;font-weight:700;color:var(--text);margin-bottom:8px">S3Forge Verify</div>
           <p class="about-p">
@@ -958,18 +1011,26 @@
 <script>
 'use strict';
 
-/* ── Sidebar (tablet) ────────────────────────────────────────────────── */
+/* ── Sidebar (tablet drawer) ─────────────────────────────────────────── */
 function toggleSidebar() {
   const sb = document.getElementById('sidebar');
   const ov = document.getElementById('sidebar-overlay');
   const isOpen = sb.classList.contains('open');
   sb.classList.toggle('open', !isOpen);
   ov.classList.toggle('on',  !isOpen);
+  document.body.classList.toggle('sb-open', !isOpen);
 }
 function closeSidebar() {
   document.getElementById('sidebar').classList.remove('open');
   document.getElementById('sidebar-overlay').classList.remove('on');
+  document.body.classList.remove('sb-open');
 }
+// The drawer only exists in the 768–1023px band — never leave a stale
+// drawer/overlay behind when resizing out of it
+window.addEventListener('resize', () => {
+  const w = window.innerWidth;
+  if (w < 768 || w >= 1024) closeSidebar();
+});
 
 /* ── View switching ──────────────────────────────────────────────────── */
 function switchView(name) {
@@ -982,10 +1043,14 @@ function switchView(name) {
   // Panel views
   document.querySelectorAll('.panel-view').forEach(p => p.classList.remove('on'));
   document.getElementById('view-' + name).classList.add('on');
+  // Current view on <body> — drives the phone "one screen at a time" rule
+  document.body.dataset.view = name;
   // Action buttons — only probe actions live in the left pane now
   document.getElementById('probe-actions').style.display = name === 'probe' ? '' : 'none';
   // Close sidebar on mobile after selection
   closeSidebar();
+  // Open as its own screen — don't stay scrolled into the previous one
+  if (window.scrollY > 0) window.scrollTo(0, 0);
 }
 
 /* ── Credentials ─────────────────────────────────────────────────────── */
@@ -1052,10 +1117,10 @@ const PILL_IC = {
   warn: `<svg class="i" style="font-size:10px"><use href="#ic-warn"/></svg>`,
   skip: '',
 };
-function pill(status) {
+function pill(status, id) {
   const cls = { pass:'pass', fail:'fail', warn:'warn', skip:'skip' }[status] ?? 'run';
   const lbl = { pass:'PASS', fail:'FAIL', warn:'WARN', skip:'SKIP' }[status] ?? '…';
-  return `<span class="pill pill-${cls}">${(PILL_IC[status]||'')}${lbl}</span>`;
+  return `<span${id ? ` id="pill-${id}"` : ''} class="pill pill-${cls}">${(PILL_IC[status]||'')}${lbl}</span>`;
 }
 
 function mkRow(idx, id, title) {
@@ -1140,7 +1205,7 @@ async function runProbe(only) {
           const mEl = document.getElementById('ms-'    + d.id);
           const lEl = document.getElementById('lines-' + d.id);
           const rEl = document.getElementById('row-'   + d.id);
-          if (pEl) pEl.outerHTML = pill(d.status).replace('class="pill', `id="pill-${d.id}" class="pill"`);
+          if (pEl) pEl.outerHTML = pill(d.status, d.id);
           if (mEl) mEl.textContent  = fmtMs(d.ms);
           if (lEl) lEl.textContent  = (d.lines ?? []).join('\n');
           if (rEl) {

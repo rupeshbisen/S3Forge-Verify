@@ -12,7 +12,7 @@ import path   from 'node:path';
 import os     from 'node:os';
 import { fileURLToPath } from 'node:url';
 
-import { S3Client, PutObjectCommand, GetObjectCommand } from '@aws-sdk/client-s3';
+import { S3Client, PutObjectCommand, GetObjectCommand, HeadBucketCommand } from '@aws-sdk/client-s3';
 import { getSignedUrl } from '@aws-sdk/s3-request-presigner';
 
 import { createClient, describeError } from './src/s3-client.js';
@@ -70,20 +70,25 @@ async function handleRunProbe(rawBody, res) {
   });
 
   let config;
+  let onlyIds = [];
   try {
-    config = buildConfig(JSON.parse(rawBody.toString('utf8')));
+    const body = JSON.parse(rawBody.toString('utf8') || '{}');
+    config  = buildConfig(body);
+    onlyIds = String(body.only ?? '').split(',').map((s) => s.trim()).filter(Boolean);
   } catch (err) {
     sse(res, 'config-error', { message: err.message });
     res.end();
     return;
   }
 
-  const ctx   = makeContext(config);
-  const total = tests.length;
+  const ctx      = makeContext(config);
+  const selected = onlyIds.length
+    ? tests.filter((t) => onlyIds.some((o) => t.id.includes(o) || o.includes(t.id)))
+    : tests;
+  const total = selected.length;
 
-  for (let i = 0; i < tests.length; i++) {
-    const test = tests[i];
-    sse(res, 'test-start', { index: i + 1, total, id: test.id, title: test.title });
+  const runTest = async (test, index) => {
+    sse(res, 'test-start', { index, total, id: test.id, title: test.title });
 
     const t0 = Date.now();
     let result;
@@ -96,13 +101,23 @@ async function handleRunProbe(rawBody, res) {
     result.ms = Date.now() - t0;
 
     sse(res, 'test-result', {
-      index:  i + 1,
+      index,
       id:     test.id,
       title:  test.title,
       status: result.status,
       lines:  result.lines ?? [],
       ms:     result.ms,
     });
+  };
+
+  for (let i = 0; i < selected.length; i++) {
+    await runTest(selected[i], i + 1);
+  }
+
+  // Cleanup always runs when objects were written, even if excluded by "only".
+  const cleanupTest = tests.find((t) => t.cleanup);
+  if (cleanupTest && !selected.includes(cleanupTest) && ctx.trackedKeys().length > 0) {
+    await runTest(cleanupTest, total + 1);
   }
 
   // Build final report
@@ -119,6 +134,36 @@ async function handleRunProbe(rawBody, res) {
 // ---------------------------------------------------------------------------
 // POST /manual-upload — upload a file picked by the user, return presigned URL
 // ---------------------------------------------------------------------------
+
+/**
+ * Resolve the addressing style for manual uploads.
+ *
+ * The probe pipeline resolves this with its endpoint-style test; manual
+ * upload has no such test, so an "auto" config would fall through to the
+ * SDK default (virtual-hosted) and fail on path-style-only endpoints with
+ * a DNS error. Same two-step HeadBucket probe as the test:
+ * any S3-semantics answer (200/403/404) proves the request URL routed.
+ */
+async function detectAddressingStyle(config) {
+  if (config.forcePathStyle != null) return config.forcePathStyle;
+
+  for (const forcePathStyle of [true, false]) {
+    const client = createClient(config, { forcePathStyle });
+    try {
+      await client.send(new HeadBucketCommand({ Bucket: config.bucket }));
+      return forcePathStyle;
+    } catch (err) {
+      const http = err.$metadata?.httpStatusCode;
+      const answered =
+        http === 403 || http === 404 ||
+        err.name === 'Forbidden' || err.name === 'NotFound' || err.name === 'BucketNotFoundException';
+      if (answered) return forcePathStyle;
+      // network-level failure (DNS / connect) → try the other style
+    }
+  }
+  return true; // neither style answered — path style is the safer default
+}
+
 async function handleManualUpload(req, res) {
   const contentType   = req.headers['content-type'] ?? '';
   const boundaryMatch = contentType.match(/boundary=(.+)$/i);
@@ -148,7 +193,7 @@ async function handleManualUpload(req, res) {
   }
 
   const key    = `${config.prefix}/manual/${filePart.filename}`;
-  const client = createClient(config);
+  const client = createClient(config, { forcePathStyle: await detectAddressingStyle(config) });
 
   try {
     await client.send(new PutObjectCommand({
@@ -203,7 +248,13 @@ const server = http.createServer(async (req, res) => {
           '.html': 'text/html',
           '.js':   'text/javascript',
           '.css':  'text/css',
+          '.json': 'application/json',
+          '.svg':  'image/svg+xml',
+          '.png':  'image/png',
+          '.jpg':  'image/jpeg',
           '.ico':  'image/x-icon',
+          '.woff2': 'font/woff2',
+          '.txt':  'text/plain',
         }[path.extname(abs)] ?? 'application/octet-stream';
         res.writeHead(200, { 'Content-Type': mime });
         res.end(data);

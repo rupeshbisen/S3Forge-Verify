@@ -58,6 +58,9 @@ At the end you get a **compatibility report** (addressing style, region, ETag fo
 git clone https://github.com/your-org/s3forge-verify.git
 cd s3forge-verify
 npm install
+
+# Optional — for the CLI's config.json fallback
+cp config.example.json config.json
 ```
 
 ---
@@ -83,7 +86,11 @@ Fill in the **Bucket connection** form on the left, then:
 ### Changing the port
 
 ```bash
+# Linux / macOS
 PORT=8080 npm start
+
+# Windows (PowerShell)
+$env:PORT = 8080; npm start
 ```
 
 ---
@@ -125,7 +132,8 @@ node src/index.js
 }
 ```
 
-> `config.json` is in `.gitignore`. Never commit credentials.
+> `config.json` is git-ignored — copy `config.example.json` to `config.json`
+> and fill in your values. Never commit credentials.
 
 **Config precedence:** CLI flags → `S3_POC_*` env vars → `config.json`
 
@@ -238,9 +246,11 @@ s3forge-verify/
 │       ├── multipart.js
 │       └── cleanup.js
 ├── public/
-│   └── index.html        Web UI (single file, no build step)
+│   ├── index.html        Web UI (single file, no build step)
+│   └── favicon.svg
 ├── server.js             Web server — serves UI, /run-probe SSE, /manual-upload
-├── config.json           Your credentials (git-ignored)
+├── config.example.json   Sample config (config.json itself is git-ignored)
+├── .env.example          Environment variable reference
 ├── package.json
 └── README.md
 ```
@@ -251,9 +261,11 @@ s3forge-verify/
 
 Contributions are welcome. See [CONTRIBUTING.md](CONTRIBUTING.md) for guidelines.
 
-## Changelog
+## Community
 
-See [CHANGELOG.md](CHANGELOG.md).
+- [CHANGELOG.md](CHANGELOG.md) — release history
+- [SECURITY.md](SECURITY.md) — how to report a vulnerability
+- [CODE_OF_CONDUCT.md](CODE_OF_CONDUCT.md) — community standards
 
 ## License
 

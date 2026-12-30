@@ -4,6 +4,7 @@
   "description": "End-to-end verifier for S3-compatible storage services — web UI + CLI",
   "type": "module",
   "license": "MIT",
+  "author": "Rupesh Bisen <rupeshkbisen@gmail.com> (https://github.com/rupeshbisen)",
   "engines": {
     "node": ">=20"
   },

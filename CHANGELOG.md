@@ -7,6 +7,28 @@ Versioning follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ---
 
+## [Unreleased]
+
+### Fixed
+
+- **Phantom 156px gap on mobile** — the icon sprite `<svg hidden>` was never actually hidden: `hidden` is an HTML-namespace UA rule and does not apply to SVG-namespace elements, so the sprite rendered as a 300×150 inline block and pushed the whole single-column mobile layout down. Now hidden with an inline `display:none`.
+- **Two nav systems colliding on phones** — below 768px both the sidebar drawer (menu button) and the bottom bar were active, and the sidebar's connection card collided with the bottom bar. Navigation is now scoped per breakpoint: **phones** get the bottom bar only, **tablets** (768–1023px) get the drawer with overlay and scroll-lock, **desktop** keeps the full sidebar. A resize listener closes a stale drawer when leaving the tablet band.
+- **Manual Upload ignored addressing auto-detect** — `/manual-upload` built its client with the SDK default (virtual-hosted), so path-style-only endpoints failed with a DNS error (`ENOTFOUND bucket.localhost`). It now runs the same two-step HeadBucket probe as the `endpoint-style` test before uploading.
+- **About view's scrollbar stopped mid-pane** — `max-width: 620px` sat on the *scrollable* `.pane-body`, so its scrollbar hugged the 620px box instead of reaching the pane's right edge (and the mobile override meant to correct this was a descendant selector that could never match the element carrying the inline style). The scrollable pane now spans the full width; the content column is capped at 620px instead.
+- **Bottom nav opened screens stacked together** — on phones, Upload and About rendered *below* the always-visible credentials form instead of as their own screen. They now replace the form pane (`body[data-view]` + a mobile rule), field values persist in the DOM so uploads keep their credentials, and every view switch scrolls to the top.
+- **"Verify credentials only" ran all 9 tests** — the web UI sent `only` to `POST /run-probe` but the server ignored it. The server now filters the pipeline exactly like the CLI's `--only`, and still always runs `cleanup` when objects were written.
+- **Status pills lost their colour after results arrived** — `pill()` built the updated element with a string replace that produced a malformed `class` attribute, leaving every completed row with a bare, colourless pill. `pill()` now takes the test id and emits a well-formed element.
+- **Horizontal overflow on narrow screens** — `.pane-right` got `min-width: 0`, so long result lines and report tables can no longer push the layout wider than the viewport.
+
+### Added
+
+- **More breakpoints** — form pane slims down below 1200px, test-row headers de-clutter below 600px (test-id column hidden, tighter indents), report tables tighten on phones, and the bottom nav respects iOS safe-area insets.
+- **`prefers-reduced-motion` support** — the pulsing ready-dot and drawer transition stand down when the OS asks.
+- **Favicon & meta** — `public/favicon.svg` brand mark, `theme-color`, and a page `description`; `server.js` serves the right MIME types for static assets.
+- **Repo docs** — `SECURITY.md`, `CODE_OF_CONDUCT.md`, and `config.example.json` (since `config.json` is git-ignored).
+
+---
+
 ## [1.0.0] — 2025
 
 ### Added

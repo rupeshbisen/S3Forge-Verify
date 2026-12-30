@@ -1,0 +1,13 @@
+{
+  "endpoint":             "https://your-bucket-host.example.com",
+  "region":               "us-east-1",
+  "bucket":               "my-bucket",
+  "accessKeyId":          "YOUR_ACCESS_KEY_ID",
+  "secretAccessKey":      "YOUR_SECRET_ACCESS_KEY",
+  "sessionToken":         "",
+  "forcePathStyle":       null,
+  "createBucketIfMissing": false,
+  "prefix":               "s3forge-verify",
+  "partSizeMb":           5,
+  "keep":                 false
+}
