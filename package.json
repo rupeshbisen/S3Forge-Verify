@@ -24,12 +24,12 @@
   ],
   "repository": {
     "type": "git",
-    "url": "https://github.com/your-org/s3forge-verify.git"
+    "url": "https://github.com/rupeshbisen/S3Forge-Verify.git"
   },
   "bugs": {
-    "url": "https://github.com/your-org/s3forge-verify/issues"
+    "url": "https://github.com/rupeshbisen/s3forge-verify/issues"
   },
-  "homepage": "https://github.com/your-org/s3forge-verify#readme",
+  "homepage": "https://github.com/rupeshbisen/s3forge-verify#readme",
   "scripts": {
     "start": "node server.js",
     "probe": "node src/index.js"
