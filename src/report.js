@@ -54,6 +54,9 @@ export function printBanner(config) {
   console.log(`  region       ${colors.cyan(config.region)}`);
   console.log(`  credentials  ${credSource}`);
   console.log(`  addressing   ${colors.cyan(style)}`);
+  if (config.tlsInsecure) {
+    console.log(`  tls          ${colors.yellow('insecure — certificate verification disabled')}`);
+  }
   console.log(`  object key   ${colors.cyan(config.prefix + '/…')}`);
   console.log(colors.dim('  ' + '─'.repeat(72)));
 }

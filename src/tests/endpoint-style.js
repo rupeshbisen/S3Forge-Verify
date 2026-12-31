@@ -1,5 +1,7 @@
 import { HeadBucketCommand } from '@aws-sdk/client-s3';
-import { describeError } from '../s3-client.js';
+import { describeError, hasExplicitCredentials, isTlsError } from '../s3-client.js';
+
+const TLS_HINT = 'tls → Node rejected the certificate — trust the CA (NODE_EXTRA_CA_CERTS=/path/to/ca.pem, or --use-system-ca), or rerun with --tls-insecure';
 
 /**
  * Probe both addressing styles with a request-capturing handler so we can see
@@ -21,24 +23,56 @@ export default {
         ? ['path', 'vhost']
         : [config.forcePathStyle ? 'path' : 'vhost'];
 
+    const ep       = new URL(config.endpoint);
+    const explicit = hasExplicitCredentials(config);
+
     const probes = [];
     for (const style of stylesToProbe) {
+      if (!explicit) {
+        // Discovery mode: no keys configured, so probe the styles with
+        // anonymous requests. Style detection needs no signature — any HTTP
+        // answer proves the URL routed (what the answer says is bucket-access'
+        // and credentials' business). The SDK default chain, if it holds
+        // credentials, is exercised by the credentials test.
+        const url = style === 'path'
+          ? `${ep.origin}/${config.bucket}/`
+          : `${ep.protocol}//${config.bucket}.${ep.host}/`;
+        const u       = new URL(url);
+        const captured = { hostname: u.hostname, port: u.port, path: u.pathname };
+        try {
+          const res = await fetch(url, {
+            redirect: 'manual', // a 3xx is an answer too — don't let a redirect mask the style
+            signal: AbortSignal.timeout(15_000),
+            cache: 'no-store',
+          });
+          await res.text().catch(() => {}); // drain — bodies are small (or error XML)
+          probes.push({ style, ok: true, anon: true, softFail: res.status !== 200, captured });
+        } catch (err) {
+          probes.push({ style, ok: false, anon: true, err, captured });
+        }
+        continue;
+      }
       const captured = [];
       const client = ctx.newClient({ forcePathStyle: style === 'path', capture: captured });
       try {
         await client.send(new HeadBucketCommand({ Bucket: config.bucket }));
         probes.push({ style, ok: true, captured: captured[0] });
       } catch (err) {
-        // A 403/404 answer still proves the endpoint accepted the request URL
-        // and answered with S3 semantics — the style works, the bucket may
-        // just not exist yet (the credentials test sorts that out).
-        const http = err.$metadata?.httpStatusCode;
-        const answered = http === 403 || http === 404 || err.name === 'Forbidden' || err.name === 'NotFound' || err.name === 'BucketNotFoundException';
+        // Any HTTP answer at all proves the endpoint accepted the request URL
+        // and routed the addressing style — the style works. What the answer
+        // says (400 scope rejection, 401 bad signature, 403 denied, 404
+        // missing bucket, 200 success) is for the credentials test to sort
+        // out. Only connection-level failures (DNS, TLS, refused) mean
+        // "not reachable".
+        const answered = err.$metadata?.httpStatusCode != null;
         probes.push({ style, ok: answered, reachable: true, softFail: !answered ? false : true, err, captured: captured[0] });
       }
     }
 
     const lines = [];
+    if (!explicit) {
+      lines.push('no credentials configured — addressing styles probed with anonymous requests');
+    }
     const pathProbe = probes.find((p) => p.style === 'path');
     const vhostProbe = probes.find((p) => p.style === 'vhost');
 
@@ -46,7 +80,10 @@ export default {
       const via = p.captured
         ? `${p.captured.hostname}${p.captured.port ? `:${p.captured.port}` : ''}${p.captured.path || '/'}`
         : '(no request captured)';
-      const verdict = p.ok ? (p.softFail ? 'OK (endpoint answered, bucket missing/unlisted)' : 'OK') : 'FAILED';
+      const soft = p.anon
+        ? 'OK (anonymous request answered — bucket missing or private)'
+        : 'OK (endpoint answered, bucket missing/unlisted)';
+      const verdict = p.ok ? (p.softFail ? soft : 'OK') : 'FAILED';
       return `${p.style === 'path' ? 'path ' : 'vhost '} → ${verdict} via ${via}${p.ok ? '' : `   [${describeError(p.err)}]`}`;
     };
 
@@ -62,17 +99,26 @@ export default {
       effective = pathOk ? 'path' : 'vhost';
       if (pathProbe) lines.push(probeLine(pathProbe));
       if (vhostProbe) lines.push(probeLine(vhostProbe));
+      const failed = pathOk ? vhostProbe : pathProbe;
       if (vhostProbe && pathProbe) {
-        lines.push(`only ${effective} style works${vhostProbe && !vhostOk ? ' — virtual-hosted DNS/wildcard not resolving?' : ''}`);
+        const why = isTlsError(failed.err)
+          ? `${failed.style === 'vhost' ? 'virtual-hosted ' : ''}certificate rejected by Node?`
+          : 'DNS/wildcard not resolving?';
+        lines.push(`only ${effective} style works — ${why}`);
       } else {
         lines.push(`${effective} style pinned in config — OK`);
       }
+      if (failed && !failed.ok && isTlsError(failed.err)) lines.push(TLS_HINT);
     } else {
       // nothing worked: report and keep going with the configured/default style
       effective = config.forcePathStyle === false ? 'vhost' : 'path';
       if (pathProbe) lines.push(probeLine(pathProbe));
       if (vhostProbe) lines.push(probeLine(vhostProbe));
       lines.push('no style reachable — later tests will repeat the errors for diagnosis');
+      const hints = new Set();
+      if (pathProbe?.ok !== true && isTlsError(pathProbe?.err)) hints.add(TLS_HINT);
+      if (vhostProbe?.ok !== true && isTlsError(vhostProbe?.err)) hints.add(TLS_HINT);
+      for (const h of hints) lines.push(h);
       ctx.useClient(ctx.newClient({ forcePathStyle: effective === 'path' }));
       ctx.vars.addressStyle = effective;
       ctx.note('endpoint style', `${effective} (unverified — endpoint did not answer)`);

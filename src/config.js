@@ -58,6 +58,15 @@ export function buildConfig(input) {
     throw new Error('Bucket name is required.');
   }
 
+  const tlsInsecure = toBool(input.tlsInsecure) ?? false;
+  if (tlsInsecure) {
+    // Skip certificate verification for self-signed / private-CA endpoints.
+    // The SDK client gets an agent that ignores cert errors (s3-client.js);
+    // this env var covers the undici fetch() probes (presigned, anonymous),
+    // which Node reads per TLS connection.
+    process.env.NODE_TLS_REJECT_UNAUTHORIZED = '0';
+  }
+
   return {
     endpoint,
     region,
@@ -70,6 +79,7 @@ export function buildConfig(input) {
     prefix:     String(input.prefix    ?? 's3forge-verify'),
     partSizeMb: Number(input.partSizeMb ?? 5) || 5,
     keep:       toBool(input.keep) ?? false,
+    tlsInsecure,                          // skip TLS certificate verification
   };
 }
 
@@ -98,5 +108,6 @@ export function loadConfig(cli) {
     prefix:          cli.prefix          ?? env.S3_POC_PREFIX             ?? file.prefix,
     partSizeMb:      cli.partSizeMb      ?? env.S3_POC_PART_SIZE_MB       ?? file.partSizeMb,
     keep:            cli.keep            ?? env.S3_POC_KEEP               ?? file.keep,
+    tlsInsecure:     cli.tlsInsecure     ?? env.S3_POC_TLS_INSECURE       ?? file.tlsInsecure,
   });
 }

@@ -1,7 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import { PutObjectCommand, GetObjectCommand } from '@aws-sdk/client-s3';
 import { getSignedUrl } from '@aws-sdk/s3-request-presigner';
-import { describeError } from '../s3-client.js';
+import { describeError, discoveryOnly, DISCOVERY_SKIP_LINES } from '../s3-client.js';
 
 /**
  * Generate presigned PUT and GET URLs and exercise them with plain fetch().
@@ -13,6 +13,7 @@ export default {
   title: 'Presigned URLs (signed PUT & GET via fetch)',
 
   async run(ctx) {
+    if (discoveryOnly(ctx)) return { status: 'skip', lines: DISCOVERY_SKIP_LINES };
     const { client, config, keys } = ctx;
     const lines = [];
     const payload = Buffer.from(`presigned-url probe ${randomUUID()}\n`);

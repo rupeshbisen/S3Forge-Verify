@@ -180,6 +180,7 @@ function printHelp() {
     --secret-key <secret>   Secret access key
     --path-style            Force path-style addressing  (bucket.endpoint vs endpoint/bucket)
     --no-path-style         Force virtual-hosted-style addressing
+    --tls-insecure          Allow self-signed / private-CA certificates (insecure TLS)
     --create-bucket         Create the bucket if it does not exist
     --keep                  Leave test objects in the bucket after the run
     --only <ids>            Run only these tests (comma-separated)

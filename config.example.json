@@ -6,6 +6,7 @@
   "secretAccessKey":      "YOUR_SECRET_ACCESS_KEY",
   "sessionToken":         "",
   "forcePathStyle":       null,
+  "tlsInsecure":          false,
   "createBucketIfMissing": false,
   "prefix":               "s3forge-verify",
   "partSizeMb":           5,

@@ -6,7 +6,7 @@ import {
   AbortMultipartUploadCommand,
   HeadObjectCommand,
 } from '@aws-sdk/client-s3';
-import { describeError } from '../s3-client.js';
+import { describeError, discoveryOnly, DISCOVERY_SKIP_LINES } from '../s3-client.js';
 
 /**
  * Full multipart lifecycle: create → upload 2 parts → complete → verify.
@@ -18,6 +18,7 @@ export default {
   title: 'Multipart upload (Create / UploadPart / Complete)',
 
   async run(ctx) {
+    if (discoveryOnly(ctx)) return { status: 'skip', lines: DISCOVERY_SKIP_LINES };
     const { client, config, keys } = ctx;
     const lines = [];
     const partBytes = Math.max(1, config.partSizeMb) * 1024 * 1024;

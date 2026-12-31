@@ -1,4 +1,5 @@
 import { randomBytes } from 'node:crypto';
+import { isTlsError } from '../s3-client.js';
 
 /**
  * Bucket access type: public vs private.
@@ -41,7 +42,10 @@ export default {
         await res.text().catch(() => {}); // drain — bodies are small (or error XML)
         return res.status;
       } catch (err) {
-        return { error: err.message ?? String(err) };
+        // surface the underlying TLS/DNS code — "fetch failed" alone tells
+        // the user nothing about a rejected certificate
+        const code = err?.cause?.code;
+        return { error: code ? `${code} — ${err.message}` : (err.message ?? String(err)) };
       }
     };
     const show = (s) => (typeof s === 'number' ? `HTTP ${s}` : `failed (${s.error})`);
@@ -94,6 +98,12 @@ export default {
     } else if (listCode === 403 || listCode === 401) {
       status = 'pass';
       note = `private — anonymous access denied (HTTP ${listCode})`;
+    } else if (
+      typeof objectStatus === 'object' && typeof listStatus === 'object' &&
+      isTlsError({ message: objectStatus.error }) && isTlsError({ message: listStatus.error })
+    ) {
+      status = 'warn';
+      note = 'undetermined — TLS certificate rejected by Node (trust the CA, or --tls-insecure)';
     } else {
       status = 'warn';
       note = 'undetermined — anonymous probes did not get a clean answer';

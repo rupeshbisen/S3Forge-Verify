@@ -1,5 +1,5 @@
 import { HeadObjectCommand, ListObjectsV2Command } from '@aws-sdk/client-s3';
-import { describeError } from '../s3-client.js';
+import { describeError, discoveryOnly, DISCOVERY_SKIP_LINES } from '../s3-client.js';
 
 /** HeadObject metadata + ListObjectsV2 prefix listing. */
 export default {
@@ -7,6 +7,7 @@ export default {
   title: 'Metadata & listing (HeadObject / ListObjectsV2)',
 
   async run(ctx) {
+    if (discoveryOnly(ctx)) return { status: 'skip', lines: DISCOVERY_SKIP_LINES };
     const { client, config, keys } = ctx;
     const lines = [];
 

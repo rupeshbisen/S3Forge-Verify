@@ -1,5 +1,5 @@
 import { CopyObjectCommand, HeadObjectCommand } from '@aws-sdk/client-s3';
-import { describeError } from '../s3-client.js';
+import { describeError, discoveryOnly, DISCOVERY_SKIP_LINES } from '../s3-client.js';
 
 /** Server-side copy — a frequently-skipped operation that many S3-compatible backends implement unevenly. */
 export default {
@@ -7,6 +7,7 @@ export default {
   title: 'Server-side copy (CopyObject)',
 
   async run(ctx) {
+    if (discoveryOnly(ctx)) return { status: 'skip', lines: DISCOVERY_SKIP_LINES };
     const { client, config, keys } = ctx;
     const lines = [];
 

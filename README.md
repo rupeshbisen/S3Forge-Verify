@@ -152,6 +152,7 @@ node src/index.js
 --session-token <tok>   Session token (temporary credentials only)
 --path-style            Force path-style addressing  (endpoint/bucket/key)
 --no-path-style         Force virtual-hosted-style  (bucket.endpoint/key)
+--tls-insecure          Allow self-signed / private-CA certificates (insecure TLS)
 --create-bucket         Create the bucket if it does not exist
 --keep                  Leave test objects in the bucket after the run
 --only <ids>            Run only these tests, comma-separated
@@ -177,6 +178,7 @@ node src/index.js
 | `S3_POC_SECRET_ACCESS_KEY` | Secret access key | — |
 | `S3_POC_SESSION_TOKEN` | Session token | — |
 | `S3_POC_FORCE_PATH_STYLE` | `true` / `false` | auto-detect |
+| `S3_POC_TLS_INSECURE` | `true` skips TLS certificate verification (self-signed / private CA) | `false` |
 | `S3_POC_PREFIX` | Key prefix for test objects | `s3forge-verify` |
 | `S3_POC_CREATE_BUCKET` | `true` to create the bucket if missing | `false` |
 | `S3_POC_PART_SIZE_MB` | Multipart part size in MiB | `5` |
@@ -216,11 +218,24 @@ That URL proves the full chain worked: credentials accepted → object stored �
 **Path vs virtual-hosted style**
 Many services only resolve `bucket.host.tld` when a wildcard DNS record exists. The verifier probes both styles and pins whichever one responds — same logic as `use_path_style_endpoint` in frameworks like Laravel.
 
+**Discovery mode — endpoint + bucket only**
+You don't need credentials for a first pass. Fill in just the endpoint and bucket and hit run: the verifier probes both addressing styles with **anonymous requests** (style detection needs no signature), reports the bucket's public/private access type, and skips the signed tests with a hint instead of drowning in misleading `CredentialsProviderError` failures. If the SDK default credential chain happens to hold credentials (env vars, profile, SSO, instance role), the signed tests run anyway — the credentials test proves it with a real request rather than assuming. Fill in the access key, secret key, and region afterwards for the full 10-test suite.
+
 **Flexible checksums**
 AWS SDK v3 sends `x-amz-checksum-*` headers on PutObject by default. Older or partial S3 implementations reject these. The verifier retries automatically with `requestChecksumCalculation: WHEN_REQUIRED` and reports which mode your service needs.
 
 **Region signing**
-A mismatch between your configured region and what GetBucketLocation reports is flagged as a warning. Some services 403 or redirect on a region mismatch even when the endpoint is otherwise correct.
+A mismatch between your configured region and what GetBucketLocation reports is flagged as a warning. Some services 403 or redirect on a region mismatch even when the endpoint is otherwise correct. Stricter gateways (e.g. **Garage**) verify the SigV4 *credential scope* itself and answer `AuthorizationHeaderMalformed` to every request signed with the wrong region — and the error names the scope it expected, so the verifier surfaces it as a hint: *the service expected signing region "…"*.
+
+**401 vs 403 (and 400)**
+Real S3 answers a denied HeadBucket with `403`, but many gateways answer `401 Unauthorized` when signature verification fails — and strict verifiers like Garage answer `400 AuthorizationHeaderMalformed` when the signing scope doesn't match. The verifier treats **any HTTP answer** as "the endpoint answered"; only DNS/TLS/connection failures count as unreachable — so style detection and credential disambiguation work on all of them.
+
+**Self-signed certificates**
+If the endpoint — or its wildcard vhost — serves a self-signed or private-CA certificate, Node rejects the TLS handshake before any S3 semantics happen; the style probe reports `DEPTH_ZERO_SELF_SIGNED_CERT` or similar. Three ways through it:
+
+- install the root CA and point `NODE_EXTRA_CA_CERTS=/path/to/ca.pem` at it (covers the SDK *and* `fetch`),
+- run Node with `--use-system-ca`,
+- or let the verifier skip verification: `--tls-insecure` / `S3_POC_TLS_INSECURE=true` / the **TLS certificate** option in the web UI.
 
 **ETag format**
 Single-part uploads produce a plain MD5 ETag on real S3. Multipart uploads produce a `{hash}-{N}` composite. If your service returns something different it shows up in the compatibility report — this matters for applications that compare ETags to detect changes.

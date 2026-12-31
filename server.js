@@ -195,12 +195,9 @@ async function detectAddressingStyle(config) {
       await client.send(new HeadBucketCommand({ Bucket: config.bucket }));
       return forcePathStyle;
     } catch (err) {
-      const http = err.$metadata?.httpStatusCode;
-      const answered =
-        http === 403 || http === 404 ||
-        err.name === 'Forbidden' || err.name === 'NotFound' || err.name === 'BucketNotFoundException';
-      if (answered) return forcePathStyle;
-      // network-level failure (DNS / connect) → try the other style
+      // any HTTP answer proves the style routed; only connection-level
+      // failures (DNS/TLS/refused) mean "try the other style"
+      if (err.$metadata?.httpStatusCode != null) return forcePathStyle;
     }
   }
   return true; // neither style answered — path style is the safer default

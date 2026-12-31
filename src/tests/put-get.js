@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import { PutObjectCommand, GetObjectCommand } from '@aws-sdk/client-s3';
-import { describeError, responseHeaders, headerGet } from '../s3-client.js';
+import { describeError, responseHeaders, headerGet, discoveryOnly, DISCOVERY_SKIP_LINES } from '../s3-client.js';
 
 /**
  * The core upload/download round-trip: PutObject → GetObject → byte-compare.
@@ -12,6 +12,7 @@ export default {
   title: 'Upload & download round-trip (PutObject / GetObject)',
 
   async run(ctx) {
+    if (discoveryOnly(ctx)) return { status: 'skip', lines: DISCOVERY_SKIP_LINES };
     const { client, config, keys } = ctx;
     const lines = [];
 

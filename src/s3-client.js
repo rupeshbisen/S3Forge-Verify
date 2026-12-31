@@ -1,5 +1,10 @@
 import { S3Client } from '@aws-sdk/client-s3';
 import { NodeHttpHandler } from '@smithy/node-http-handler';
+import https from 'node:https';
+
+/** Shared agent for tlsInsecure mode (created lazily, reused by every client). */
+let insecureAgent = null;
+const getInsecureAgent = () => (insecureAgent ??= new https.Agent({ rejectUnauthorized: false }));
 
 /**
  * Build an S3 client for the resolved config.
@@ -8,6 +13,10 @@ import { NodeHttpHandler } from '@smithy/node-http-handler';
  *  - forcePathStyle:  boolean override for endpoint-style probing
  *  - capture:         array that receives { hostname, port, protocol, path } per request
  *  - requestChecksumCalculation: 'WHEN_SUPPORTED' | 'WHEN_REQUIRED' (compat toggle)
+ *
+ * config.tlsInsecure: skip certificate verification (self-signed / private CA
+ * endpoints). buildConfig mirrors this onto NODE_TLS_REJECT_UNAUTHORIZED so
+ * the undici fetch() probes (presigned, anonymous) skip verification too.
  */
 export function createClient(config, opts = {}) {
   // forcePathStyle precedence:
@@ -44,8 +53,15 @@ export function createClient(config, opts = {}) {
   if (opts.requestChecksumCalculation) {
     clientOpts.requestChecksumCalculation = opts.requestChecksumCalculation;
   }
+
+  const tlsHandlerOpts = config.tlsInsecure === true
+    ? { httpsAgent: getInsecureAgent() }
+    : undefined;
+
   if (opts.capture) {
-    clientOpts.requestHandler = captureHandler(opts.capture);
+    clientOpts.requestHandler = captureHandler(opts.capture, tlsHandlerOpts);
+  } else if (tlsHandlerOpts) {
+    clientOpts.requestHandler = new NodeHttpHandler(tlsHandlerOpts);
   }
 
   return new S3Client(clientOpts);
@@ -56,8 +72,8 @@ export function createClient(config, opts = {}) {
  * every request. This is what lets the style-detection test prove whether
  * the SDK actually used path-style or virtual-hosted-style URLs.
  */
-function captureHandler(sink) {
-  const inner = new NodeHttpHandler();
+function captureHandler(sink, tlsOpts) {
+  const inner = new NodeHttpHandler(tlsOpts);
   const handler = {
     handle(request, options) {
       try {
@@ -83,7 +99,9 @@ function captureHandler(sink) {
 export function describeError(err) {
   if (err == null) return 'unknown error';
   const http = err.$metadata?.httpStatusCode;
-  const code = err.code ?? err.name ?? 'Error';
+  // fetch()-based probes throw a bare "fetch failed" TypeError whose cause
+  // carries the real story (DEPTH_ZERO_SELF_SIGNED_CERT, ENOTFOUND, …)
+  const code = err.code ?? err.cause?.code ?? err.name ?? 'Error';
   let message = String(err.message ?? err).split('\n')[0];
   message = message.replace(/\s*<\/?\?xml[\s\S]*$/, '').replace(/\s*<Error[\s\S]*$/, '');
   message = message.slice(0, 300);
@@ -108,3 +126,59 @@ export function headerGet(headers, name) {
     return undefined;
   }
 }
+
+/**
+ * Some gateways (Garage & friends) verify the SigV4 credential scope itself
+ * and answer with AuthorizationHeaderMalformed, naming the scope they
+ * expected:
+ *
+ *   "unexpected scope: '20261231/us-east-1/s3/aws4_request',
+ *    expected: '20261231/garage/s3/aws4_request'"
+ *
+ * The scope region is part of the signature, so a wrong --region makes every
+ * signed request fail. Return the region the service expected, or null.
+ */
+export function expectedRegionHint(err) {
+  const msg = String(err?.message ?? '');
+  const m = msg.match(/expected:\s*'[^']*\/([^/]+)\/s3\/aws4_request'/);
+  return m ? m[1] : null;
+}
+
+/**
+ * Does this error look like a TLS/certificate rejection?
+ * (DEPTH_ZERO_SELF_SIGNED_CERT, CERT_EXPIRED, "self-signed certificate; …", …)
+ */
+const TLS_MARKERS = [/SELF_SIGNED/i, /CERTIFICATE/i, /CERT_/i, /SSL/i, /TLS/i, /use-system-ca/i];
+export function isTlsError(err) {
+  if (!err) return false;
+  const text = [err.name, err.code, err.message, err.cause?.code, err.cause?.message]
+    .filter(Boolean).join(' ');
+  return TLS_MARKERS.some((re) => re.test(text));
+}
+
+// ---------------------------------------------------------------------------
+// Discovery mode
+//
+// The user may fill in only endpoint + bucket and hit run: a discovery pass
+// that needs no credentials. Style detection then probes with anonymous
+// requests (endpoint-style) and the signed tests skip cleanly instead of
+// dying with misleading verdicts. The SDK default credential chain may still
+// hold credentials (env / profile / SSO / instance role), so "nothing was
+// configured" is never assumed dead — the credentials test proves it by
+// getting (or not getting) an HTTP answer, and sets vars.chainCredentials.
+// ---------------------------------------------------------------------------
+
+/** Are access key + secret key explicitly configured (not just chain-resolvable)? */
+export function hasExplicitCredentials(config) {
+  return !!(config?.accessKeyId && config?.secretAccessKey);
+}
+
+/** True when no credentials were configured and the default chain never answered. */
+export function discoveryOnly(ctx) {
+  return !hasExplicitCredentials(ctx.config) && ctx.vars.chainCredentials !== true;
+}
+
+export const DISCOVERY_SKIP_LINES = [
+  'no credentials configured — discovery-only run',
+  'hint: fill in access key + secret key (and the right region), then rerun for the full suite',
+];

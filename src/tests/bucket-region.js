@@ -1,5 +1,5 @@
 import { GetBucketLocationCommand } from '@aws-sdk/client-s3';
-import { describeError } from '../s3-client.js';
+import { describeError, expectedRegionHint, discoveryOnly, DISCOVERY_SKIP_LINES } from '../s3-client.js';
 
 /**
  * GetBucketLocation tells us where the bucket actually lives. Many
@@ -11,6 +11,7 @@ export default {
   title: 'Bucket region (GetBucketLocation)',
 
   async run(ctx) {
+    if (discoveryOnly(ctx)) return { status: 'skip', lines: DISCOVERY_SKIP_LINES };
     const { client, config } = ctx;
     const lines = [];
 
@@ -28,7 +29,19 @@ export default {
           ],
         };
       }
-      return { status: 'warn', lines: [describeError(err), 'GetBucketLocation failed — not fatal'] };
+      return {
+        status: 'warn',
+        lines: [
+          describeError(err),
+          'GetBucketLocation failed — not fatal',
+          (() => {
+            const expected = expectedRegionHint(err);
+            return expected && expected !== config.region
+              ? `hint: the service expected the signing region "${expected}" — every request signed with "${config.region}" is rejected`
+              : null;
+          })(),
+        ].filter(Boolean),
+      };
     }
 
     const reported = res.LocationConstraint || '';

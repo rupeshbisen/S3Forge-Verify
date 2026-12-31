@@ -813,6 +813,13 @@
           <option value="false">Virtual-hosted  —  bucket.endpoint/key</option>
         </select>
       </div>
+      <div class="field">
+        <label class="flabel"><svg class="i"><use href="#ic-shield"/></svg> TLS certificate</label>
+        <select id="tlsInsecure">
+          <option value="">Strict — verify certificates</option>
+          <option value="true">Insecure — allow self-signed / private CA</option>
+        </select>
+      </div>
 
       <!-- Action buttons — probe -->
       <div class="action-stack" id="probe-actions">
@@ -1069,6 +1076,7 @@ function creds() {
     secretAccessKey: document.getElementById('secretAccessKey').value,
     sessionToken:    document.getElementById('sessionToken').value,
     forcePathStyle:  g('forcePathStyle') || null,
+    tlsInsecure:     g('tlsInsecure') || null,
     prefix:          's3forge-verify',
   };
 }
