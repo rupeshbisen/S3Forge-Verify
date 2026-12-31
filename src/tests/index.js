@@ -5,6 +5,7 @@ import putGet from './put-get.js';
 import headList from './head-list.js';
 import copy from './copy.js';
 import presigned from './presigned.js';
+import bucketAccess from './bucket-access.js';
 import multipart from './multipart.js';
 import cleanup from './cleanup.js';
 
@@ -16,6 +17,7 @@ export const tests = [
   headList,
   copy,
   presigned,
+  bucketAccess,
   multipart,
   cleanup, // cleanup: true → always runs when objects were written
 ];

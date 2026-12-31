@@ -38,10 +38,11 @@ npm run probe -- --endpoint "https://your-host.example.com" \
 | 5 | `head-list` | HeadObject metadata round-trip + ListObjectsV2 prefix listing. |
 | 6 | `copy` | Server-side CopyObject — a frequent point of deviation in custom implementations. |
 | 7 | `presigned` | Presigned PUT + GET URLs exercised with plain `fetch()`. On pass, the GET URL is printed in the summary as your end-to-end proof. |
-| 8 | `multipart` | Full multipart lifecycle: CreateMultipartUpload → UploadPart × 2 → CompleteMultipartUpload → HeadObject size check. |
-| 9 | `cleanup` | Aborts leftover multipart uploads, batch-deletes all test objects (falls back to single deletes if unsupported), and verifies the prefix is empty. Always runs when objects were written. |
+| 8 | `bucket-access` | **Public vs private bucket.** Plain unauthenticated `fetch()` — no signature: an object this run wrote is fetched anonymously (200 = public read, verified); otherwise a never-written key is fetched (404 = the bucket evaluates anonymous requests, 403 = denied), plus an anonymous ListObjectsV2. The verdict lands in the compatibility report. |
+| 9 | `multipart` | Full multipart lifecycle: CreateMultipartUpload → UploadPart × 2 → CompleteMultipartUpload → HeadObject size check. |
+| 10 | `cleanup` | Aborts leftover multipart uploads, batch-deletes all test objects (falls back to single deletes if unsupported), and verifies the prefix is empty. Always runs when objects were written. |
 
-At the end you get a **compatibility report** (addressing style, region, ETag format, checksum behaviour, batch-delete, presigned, multipart) and a live presigned GET URL.
+At the end you get a **compatibility report** (addressing style, region, ETag format, checksum behaviour, bucket access, batch-delete, presigned, multipart) and a live presigned GET URL.
 
 ---
 
@@ -79,7 +80,8 @@ npm start
 
 Fill in the **Bucket connection** form on the left, then:
 
-- **Run full probe** — runs all 9 tests and streams results live
+- **Run full probe** — runs all 10 tests and streams results live
+- **Stop probe** — appears while a run is going; aborts it. The run halts after the test in flight, and cleanup still executes, so no test objects are left behind. The partial summary is painted under a "Stopped" progress label.
 - **Verify credentials only** — runs only `endpoint-style`, `credentials`, `bucket-region` (no objects written, safe on production buckets)
 - **Manual Upload tab** — upload any file and get a presigned GET URL back
 
@@ -243,6 +245,7 @@ s3forge-verify/
 │       ├── head-list.js
 │       ├── copy.js
 │       ├── presigned.js
+│       ├── bucket-access.js
 │       ├── multipart.js
 │       └── cleanup.js
 ├── public/

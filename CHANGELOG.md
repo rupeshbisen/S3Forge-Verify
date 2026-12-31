@@ -22,6 +22,8 @@ Versioning follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Added
 
+- **Bucket access type detection** — new `bucket-access` test (#8 of 10): probes the bucket with plain unauthenticated `fetch()` — anonymously GETs an object the run wrote (200 = public read, verified), else a never-written key (404 = the bucket evaluates anonymous requests, 403 = denied), plus an anonymous ListObjectsV2. The verdict lands in the compatibility report (`bucket access: public/private/…`). Anonymous URLs use the addressing style detected by `endpoint-style` (`ctx.vars.addressStyle`).
+- **Stop provision** — a **Stop probe** button in the UI (visible while a run is going) aborts the SSE stream *and* POSTs `/stop-probe` — an abort alone may not close the socket (the client can keep draining the stream), so the explicit signal is what the server trusts; socket-close listeners remain as a backup. The server halts the pipeline between tests, still runs cleanup so no test objects are orphaned, and logs the stop. The UI paints the partial summary under a "Stopped" progress label — for client-side stops and externally triggered ones alike.
 - **More breakpoints** — form pane slims down below 1200px, test-row headers de-clutter below 600px (test-id column hidden, tighter indents), report tables tighten on phones, and the bottom nav respects iOS safe-area insets.
 - **`prefers-reduced-motion` support** — the pulsing ready-dot and drawer transition stand down when the OS asks.
 - **Favicon & meta** — `public/favicon.svg` brand mark, `theme-color`, and a page `description`; `server.js` serves the right MIME types for static assets.

@@ -59,9 +59,24 @@ function sse(res, event, data) {
 }
 
 // ---------------------------------------------------------------------------
-// POST /run-probe — streams every test result live via SSE
+// Stop provision
 // ---------------------------------------------------------------------------
-async function handleRunProbe(rawBody, res) {
+// The UI's Stop button does two things: it aborts the SSE stream AND POSTs
+// /stop-probe. The abort alone is not always enough — undici can keep the
+// socket open after an abort (it drains the body) — so the run registry is
+// the reliable signal and the socket listeners in handleRunProbe are the
+// backup. Only one run is ever in flight; a second /run-probe replaces it.
+let activeRun = null; // { stopped: boolean } | null
+
+// ---------------------------------------------------------------------------
+// POST /run-probe — streams every test result live via SSE
+//
+// Stop provision: when the client aborts the stream (the UI's Stop button),
+// 'close'/'aborted' fire on the request. The loop notices between tests,
+// skips the remainder, and still runs cleanup — so a stopped probe never
+// leaves test objects orphaned in the bucket.
+// ---------------------------------------------------------------------------
+async function handleRunProbe(rawBody, req, res) {
   res.writeHead(200, {
     'Content-Type':  'text/event-stream',
     'Cache-Control': 'no-cache',
@@ -81,54 +96,81 @@ async function handleRunProbe(rawBody, res) {
     return;
   }
 
-  const ctx      = makeContext(config);
-  const selected = onlyIds.length
-    ? tests.filter((t) => onlyIds.some((o) => t.id.includes(o) || o.includes(t.id)))
-    : tests;
-  const total = selected.length;
+  let clientGone = false;
+  const markGone = () => { clientGone = true; };
+  req.on('close', markGone);
+  req.on('aborted', markGone);
+  req.on('error', () => {});   // abort noise must not crash the process
+  res.on('error', () => {});
 
-  const runTest = async (test, index) => {
-    sse(res, 'test-start', { index, total, id: test.id, title: test.title });
+  const run = { stopped: false };
+  activeRun = run;
+  const isStopped = () => clientGone || run.stopped;
 
-    const t0 = Date.now();
-    let result;
-    try {
-      result = (await test.run(ctx)) ?? {};
-      if (!result.status) result.status = 'pass';
-    } catch (err) {
-      result = { status: 'fail', lines: [describeError(err)] };
+  try {
+    const ctx      = makeContext(config);
+    const selected = onlyIds.length
+      ? tests.filter((t) => onlyIds.some((o) => t.id.includes(o) || o.includes(t.id)))
+      : tests;
+    const total = selected.length;
+
+    const runTest = async (test, index) => {
+      if (!isStopped()) sse(res, 'test-start', { index, total, id: test.id, title: test.title });
+
+      const t0 = Date.now();
+      let result;
+      try {
+        result = (await test.run(ctx)) ?? {};
+        if (!result.status) result.status = 'pass';
+      } catch (err) {
+        result = { status: 'fail', lines: [describeError(err)] };
+      }
+      result.ms = Date.now() - t0;
+
+      if (!isStopped()) {
+        sse(res, 'test-result', {
+          index,
+          id:     test.id,
+          title:  test.title,
+          status: result.status,
+          lines:  result.lines ?? [],
+          ms:     result.ms,
+        });
+      }
+    };
+
+    const ran = [];
+    let stopped = false;
+    for (let i = 0; i < selected.length; i++) {
+      if (isStopped()) { stopped = true; break; }
+      ran.push(selected[i]);
+      await runTest(selected[i], i + 1);
     }
-    result.ms = Date.now() - t0;
 
-    sse(res, 'test-result', {
-      index,
-      id:     test.id,
-      title:  test.title,
-      status: result.status,
-      lines:  result.lines ?? [],
-      ms:     result.ms,
-    });
-  };
+    // Cleanup always runs when objects were written — even if --only or a stop
+    // meant it never got its turn in the loop.
+    const cleanupTest = tests.find((t) => t.cleanup);
+    if (cleanupTest && !ran.includes(cleanupTest) && ctx.trackedKeys().length > 0) {
+      await runTest(cleanupTest, total + 1);
+    }
 
-  for (let i = 0; i < selected.length; i++) {
-    await runTest(selected[i], i + 1);
+    if (stopped) {
+      console.log(`  · probe stopped by client after ${ran.length}/${total} test${ran.length === 1 ? '' : 's'} (${clientGone ? 'socket closed' : 'stop flag'})`);
+    }
+
+    if (!isStopped()) {
+      // Build final report
+      const report       = {};
+      const presignedUrl = ctx.notes.get('presigned GET url');
+      for (const [k, v] of ctx.notes) {
+        if (k !== 'presigned GET url') report[k] = String(v);
+      }
+      sse(res, 'done', { report, presignedUrl: presignedUrl ?? null });
+    }
+    res.end();
+  } finally {
+    if (activeRun === run) activeRun = null;
   }
-
-  // Cleanup always runs when objects were written, even if excluded by "only".
-  const cleanupTest = tests.find((t) => t.cleanup);
-  if (cleanupTest && !selected.includes(cleanupTest) && ctx.trackedKeys().length > 0) {
-    await runTest(cleanupTest, total + 1);
-  }
-
-  // Build final report
-  const report       = {};
-  const presignedUrl = ctx.notes.get('presigned GET url');
-  for (const [k, v] of ctx.notes) {
-    if (k !== 'presigned GET url') report[k] = String(v);
-  }
-
-  sse(res, 'done', { report, presignedUrl: presignedUrl ?? null });
-  res.end();
 }
 
 // ---------------------------------------------------------------------------
@@ -229,7 +271,14 @@ const server = http.createServer(async (req, res) => {
 
   try {
     if (req.method === 'POST' && url.pathname === '/run-probe') {
-      await handleRunProbe(await readBody(req), res);
+      await handleRunProbe(await readBody(req), req, res);
+      return;
+    }
+
+    if (req.method === 'POST' && url.pathname === '/stop-probe') {
+      const active = activeRun;
+      if (active) active.stopped = true;
+      jsonOk(res, { stopped: !!active });
       return;
     }
 

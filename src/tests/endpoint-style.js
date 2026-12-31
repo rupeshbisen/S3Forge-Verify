@@ -74,6 +74,7 @@ export default {
       if (vhostProbe) lines.push(probeLine(vhostProbe));
       lines.push('no style reachable — later tests will repeat the errors for diagnosis');
       ctx.useClient(ctx.newClient({ forcePathStyle: effective === 'path' }));
+      ctx.vars.addressStyle = effective;
       ctx.note('endpoint style', `${effective} (unverified — endpoint did not answer)`);
       return { status: 'fail', lines };
     }
@@ -85,6 +86,7 @@ export default {
     }
 
     ctx.useClient(ctx.newClient({ forcePathStyle: effective === 'path' }));
+    ctx.vars.addressStyle = effective;
     ctx.note(
       'endpoint style',
       `${effective}${pathOk && vhostOk ? ' (both styles work)' : ''} — ${endpointHost}`

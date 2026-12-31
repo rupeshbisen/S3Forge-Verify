@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8"/>
   <meta name="viewport" content="width=device-width,initial-scale=1.0"/>
-  <meta name="description" content="End-to-end verifier for S3-compatible storage services — 9-test probe pipeline, live results, presigned GET proof URL. Web UI + CLI."/>
+  <meta name="description" content="End-to-end verifier for S3-compatible storage services — 10-test probe pipeline, live results, presigned GET proof URL. Web UI + CLI."/>
   <meta name="theme-color" content="#0d1117"/>
   <link rel="icon" type="image/svg+xml" href="/favicon.svg"/>
   <title>S3Forge Verify</title>
@@ -33,6 +33,7 @@
     <symbol id="ic-settings" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83-2.83l.06-.06A1.65 1.65 0 0 0 4.68 15a1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 2.83-2.83l.06.06A1.65 1.65 0 0 0 9 4.68a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 2.83l-.06.06A1.65 1.65 0 0 0 19.4 9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></symbol>
     <symbol id="ic-menu"     viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><line x1="3" y1="6" x2="21" y2="6"/><line x1="3" y1="12" x2="21" y2="12"/><line x1="3" y1="18" x2="21" y2="18"/></symbol>
     <symbol id="ic-close"    viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></symbol>
+    <symbol id="ic-stop"     viewBox="0 0 24 24" fill="currentColor" stroke="none"><rect x="6" y="6" width="12" height="12" rx="2"/></symbol>
   </svg>
 
   <style>
@@ -820,6 +821,10 @@
           <span id="run-spin" style="display:none"><span class="spin"></span></span>
           Run full probe
         </button>
+        <button class="btn btn-ghost btn-block" id="stop-btn" style="display:none">
+          <svg class="i"><use href="#ic-stop"/></svg>
+          Stop probe
+        </button>
         <button class="btn btn-ghost btn-block" id="creds-btn">
           <svg class="i"><use href="#ic-shield"/></svg>
           Verify credentials only
@@ -973,6 +978,7 @@
             <tr><td class="rk">head-list</td><td class="rv">HeadObject metadata + ListObjectsV2</td></tr>
             <tr><td class="rk">copy</td><td class="rv">Server-side CopyObject</td></tr>
             <tr><td class="rk">presigned</td><td class="rv">Presigned PUT + GET URLs via fetch()</td></tr>
+            <tr><td class="rk">bucket-access</td><td class="rv">Public vs private bucket — anonymous (unsigned) read + list probe</td></tr>
             <tr><td class="rk">multipart</td><td class="rv">CreateMultipartUpload → UploadPart × 2 → Complete</td></tr>
             <tr><td class="rk">cleanup</td><td class="rv">Abort orphaned parts, batch delete, verify empty</td></tr>
           </tbody>
@@ -1098,6 +1104,8 @@ function copyURL(text, btn, txtEl) {
 /* ── Probe ───────────────────────────────────────────────────────────── */
 const runBtn     = document.getElementById('run-btn');
 const credsBtn   = document.getElementById('creds-btn');
+const stopBtn    = document.getElementById('stop-btn');
+let runAbort     = null;   // AbortController of the run in flight (Stop button)
 const probeErr   = document.getElementById('probe-err');
 const probeEMsg  = document.getElementById('probe-err-msg');
 const progWrap   = document.getElementById('prog-wrap');
@@ -1141,6 +1149,7 @@ function mkRow(idx, id, title) {
 
 function setBusy(b) {
   runBtn.disabled = credsBtn.disabled = b;
+  stopBtn.style.display = b ? '' : 'none';
   document.getElementById('run-icon-svg').style.display = b ? 'none' : '';
   document.getElementById('run-spin').style.display     = b ? '' : 'none';
 }
@@ -1162,12 +1171,34 @@ async function runProbe(only) {
 
   const counts = { pass:0, fail:0, warn:0, skip:0 };
   const startMs = Date.now();
+  let runTotal = null;
+  let sawDone = false;
+  let sawConfigError = false;
+
+  const paintSummary = () => {
+    document.getElementById('s-pass').textContent = counts.pass;
+    document.getElementById('s-fail').textContent = counts.fail;
+    document.getElementById('s-warn').textContent = counts.warn;
+    document.getElementById('s-skip').textContent = counts.skip;
+    document.getElementById('s-time').textContent = fmtMs(Date.now() - startMs);
+    sumRow.classList.add('on');
+  };
+
+  const paintStopped = () => {
+    const ranCount = counts.pass + counts.fail + counts.warn + counts.skip;
+    progLbl.textContent = 'Stopped';
+    if (runTotal) progFrac.textContent = `${ranCount} / ${runTotal}`;
+    paintSummary();
+  };
+
+  runAbort = new AbortController();
 
   try {
     const resp = await fetch('/run-probe', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ ...creds(), only }),
+      signal: runAbort.signal,
     });
     if (!resp.ok) throw new Error((await resp.text()) || `HTTP ${resp.status}`);
 
@@ -1190,12 +1221,14 @@ async function runProbe(only) {
         let d; try { d = JSON.parse(dM[1]); } catch { continue; }
 
         if (ev === 'config-error') {
+          sawConfigError = true;
           probeEMsg.textContent = d.message;
           probeErr.classList.add('on');
           progWrap.style.display = 'none';
           break;
         }
         if (ev === 'test-start') {
+          runTotal = d.total;
           testList.appendChild(mkRow(d.index, d.id, d.title));
           progFrac.textContent = `${d.index} / ${d.total}`;
           progFill.style.width = ((d.index-1) / d.total * 100) + '%';
@@ -1215,13 +1248,9 @@ async function runProbe(only) {
           counts[d.status] = (counts[d.status]||0) + 1;
         }
         if (ev === 'done') {
+          sawDone = true;
           progFill.style.width = '100%'; progLbl.textContent = 'Complete';
-          document.getElementById('s-pass').textContent = counts.pass;
-          document.getElementById('s-fail').textContent = counts.fail;
-          document.getElementById('s-warn').textContent = counts.warn;
-          document.getElementById('s-skip').textContent = counts.skip;
-          document.getElementById('s-time').textContent = fmtMs(Date.now() - startMs);
-          sumRow.classList.add('on');
+          paintSummary();
 
           const rk = Object.keys(d.report ?? {});
           if (rk.length) {
@@ -1242,16 +1271,32 @@ async function runProbe(only) {
         }
       }
     }
+
+    // Stream ended with no 'done' event and we never aborted → the server
+    // stopped the run itself (external stop). Paint the partial summary.
+    if (!sawDone && !sawConfigError && !runAbort?.signal.aborted) paintStopped();
   } catch (err) {
-    probeEMsg.textContent = err.message;
-    probeErr.classList.add('on');
-    progWrap.style.display = 'none';
+    if (runAbort?.signal.aborted) {
+      // User pressed Stop — show the partial summary instead of an error
+      paintStopped();
+    } else {
+      probeEMsg.textContent = err.message;
+      probeErr.classList.add('on');
+      progWrap.style.display = 'none';
+    }
   }
   setBusy(false);
+  runAbort = null;
 }
 
 runBtn.addEventListener('click',   () => runProbe(null));
 credsBtn.addEventListener('click', () => runProbe('endpoint-style,credentials,bucket-region'));
+stopBtn.addEventListener('click',  () => {
+  runAbort?.abort();
+  // The abort alone may not close the socket (undici drains it), so tell the
+  // server explicitly — it stops the pipeline between tests.
+  fetch('/stop-probe', { method: 'POST' }).catch(() => {});
+});
 
 /* ── Manual upload ───────────────────────────────────────────────────── */
 const dz       = document.getElementById('dz');
